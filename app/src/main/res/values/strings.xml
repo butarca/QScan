@@ -1,12 +1,12 @@
 <resources>
     <string name="app_name">QScan</string>
-    <string name="scan_eyebrow">SKLADIŠČE</string>
     <string name="scan_title">Skeniraj kodo na paketu</string>
     <string name="scan_body">Usmeri kamero v QR-kodo na nalepki. Prikazali se bodo podatki o paketu in naslednji korak.</string>
     <string name="scan_button">Skeniraj paket</string>
     <string name="retry_button">Poskusi znova</string>
     <string name="error_invalid">Koda ni prepoznana kot QScan paket. Preveri nalepko in poskusi znova.</string>
-    <string name="error_scanner">Skener ni na voljo. Naprava potrebuje Google Play storitve; ob prvem zagonu se modul lahko še prenaša.</string>
+    <string name="error_scanner">Skener ni na voljo. Preveri kamero in poskusi znova.</string>
+    <string name="error_permission">Za skeniranje je potrebno dovoljenje za kamero. Omogoči ga v nastavitvah telefona.</string>
     <string name="package_eyebrow">PAKET</string>
     <string name="package_task">Naslednji korak</string>
     <string name="package_date">Datum</string>

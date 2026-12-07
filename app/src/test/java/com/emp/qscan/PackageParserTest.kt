@@ -29,6 +29,8 @@ class PackageParserTest {
             """{"v":1,"id":"  ","task":"MOVE"}""",
             """{"v":1,"id":"PKG-1","task":"DANCE"}""",
             """{"v":1,"id":"PKG-1","task":"MOVE","date":"26.11.2026"}""",
+            """{"v":1,"id":"PKG-1","task":"MOVE","date":"2026-13-45"}""",
+            """{"v":1,"id":"PKG-1","task":"MOVE","date":"2026-00-10"}""",
         ).forEach { assertNull(it, parsePackage(it)) }
     }
 }

@@ -18,7 +18,7 @@ data class PackageInfo(
     val note: String?,
 )
 
-private val ISO_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
+private val ISO_DATE = Regex("""\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])""")
 
 /** Phase 1 QR payload: {"v":1,"id":"…","task":"INSPECT|MOVE|SHIP","date":"YYYY-MM-DD","loc":"…","note":"…"}. Returns null when unusable. */
 fun parsePackage(raw: String): PackageInfo? {

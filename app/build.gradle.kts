@@ -34,6 +34,8 @@ android {
     buildFeatures {
         compose = true
     }
+    // The QR decoding test reads the same codes we print for manual testing.
+    sourceSets.getByName("androidTest").assets.directories.add("../docs/test-qr")
 }
 
 dependencies {
@@ -45,7 +47,10 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.play.services.code.scanner)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.mlkit.vision)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.barcode.scanning)
     testImplementation(libs.junit)
     // android.jar ships org.json as stubs; real impl for JVM unit tests
     testImplementation(libs.org.json)

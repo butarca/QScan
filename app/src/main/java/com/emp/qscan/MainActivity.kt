@@ -1,9 +1,12 @@
 package com.emp.qscan
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -12,13 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import com.emp.qscan.ui.PackageScreen
 import com.emp.qscan.ui.ScanScreen
+import com.emp.qscan.ui.ScannerScreen
 import com.emp.qscan.ui.theme.QScanTheme
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,34 +34,33 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun QScanApp() {
-    val context = LocalContext.current
     // Raw payload survives rotation; parsing is cheap so it is redone on read.
     var payload by rememberSaveable { mutableStateOf<String?>(null) }
     var error by rememberSaveable { mutableStateOf<Int?>(null) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
     val info = payload?.let(::parsePackage)
 
-    fun scan() {
-        GmsBarcodeScanning.getClient(
-            context,
-            GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
-        ).startScan()
-            .addOnSuccessListener { code ->
-                val raw = code.rawValue
-                if (raw != null && parsePackage(raw) != null) {
-                    payload = raw
-                    error = null
-                } else {
-                    error = R.string.error_invalid
-                }
-            }
-            .addOnFailureListener { error = R.string.error_scanner }
-        // Cancel (back in scanner) keeps the current screen with no message.
+    // Answers immediately, without a dialog, when the permission is already granted.
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) scanning = true else error = R.string.error_permission
     }
 
-    if (info == null) {
-        ScanScreen(error, ::scan)
-    } else {
-        PackageScreen(
+    fun scan() {
+        error = null
+        camera.launch(Manifest.permission.CAMERA)
+    }
+
+    when {
+        scanning -> ScannerScreen(
+            onResult = { raw ->
+                scanning = false
+                if (raw != null && parsePackage(raw) != null) payload = raw else error = R.string.error_invalid
+            },
+            onError = { scanning = false; error = R.string.error_scanner },
+            onCancel = { scanning = false },
+        )
+        info == null -> ScanScreen(error, ::scan)
+        else -> PackageScreen(
             info,
             onBack = { payload = null },
             onDone = { payload = null; scan() },

@@ -6,11 +6,12 @@ Specifikacija: [docs/SPECIFIKACIJA.md](docs/SPECIFIKACIJA.md)
 
 ## Zagon
 
-Potrebuješ napravo z Androidom 7.0 ali novejšim in Google Play storitvami.
+Potrebuješ napravo z Androidom 7.0 ali novejšim s kamero. QR-kode bere ML Kit Barcode Scanning, model je vključen v aplikacijo.
 
 ```
 ./gradlew :app:installDebug
 ./gradlew :app:testDebugUnitTest
+./gradlew :app:connectedDebugAndroidTest
 ```
 
 Testne QR-kode so v [docs/test-qr/](docs/test-qr/).

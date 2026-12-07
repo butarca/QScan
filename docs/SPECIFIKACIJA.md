@@ -5,7 +5,7 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose |
-| **Različica dokumenta** | 0.2, 27. 11. 2026 |
+| **Različica dokumenta** | 0.3, 7. 12. 2026 |
 
 ---
 
@@ -62,9 +62,15 @@ Scenario: veljavna koda
   Then se odpre zaslon paketa
 
 Scenario: skener ni na voljo
-  Given na napravi ni Google Play storitev ali modul skenerja še ni prenesen
+  Given naprava nima uporabne kamere
   When skladiščnik tapne »Skeniraj paket«
   Then se izpiše »Skener ni na voljo. …«
+  And gumb se glasi »Poskusi znova«
+
+Scenario: ni dovoljenja za kamero
+  Given skladiščnik ni dovolil uporabe kamere
+  When tapne »Skeniraj paket« in dovoljenje zavrne
+  Then se izpiše »Za skeniranje je potrebno dovoljenje za kamero. …«
   And gumb se glasi »Poskusi znova«
 
 Scenario: preklic
@@ -133,7 +139,7 @@ Scenario: nazaj brez potrditve
 
 - Prijava in zgodovina skeniranj: zahtevata strežnik, ki pride v 2. fazi.
 - Urnik opravil: 3. faza.
-- Lasten zaslon s kamero: Google Code Scanner že pokrije skeniranje brez dovoljenja za kamero.
+- Skeniranje iz slike v galeriji in svetilka: za 1. fazo zadošča kamera v živo.
 
 ---
 
@@ -144,14 +150,14 @@ Scenario: nazaj brez potrditve
 | NFR-01 | Zmogljivost | Zaslon paketa se prikaže v manj kot 1 s po skeniranju na emulatorju z Androidom 15 (API 35). | Merjenje od zaprtja skenerja do prikaza zaslona. |
 | NFR-02 | Dostopnost | Vse dotikalne površine so velike vsaj 48 × 48 dp, glavna gumba 56 dp. | Pregled v Layout Inspectorju. |
 | NFR-03 | Dostopnost | Kontrast besedila je vsaj 4,5 : 1 v svetli in temni temi. | Izračun za vse barvne pare teme (najnižji je 5,04 : 1). |
-| NFR-04 | Združljivost | Android 7.0 (API 24) ali novejši z Google Play storitvami. | `minSdk = 24` v `app/build.gradle.kts`. |
+| NFR-04 | Združljivost | Android 7.0 (API 24) ali novejši s kamero. | `minSdk = 24` v `app/build.gradle.kts`. |
 | NFR-05 | Varnost (MASVS-CODE) | Neveljavna vsebina kode nikoli ne odpre zaslona paketa. | `PackageParserTest`, testni kodi 04 in 05. |
-| NFR-06 | Varnost (MASVS-PLATFORM) | Aplikacija ne zahteva dovoljenja `CAMERA`. Kamero upravlja Google Code Scanner. | Pregled `AndroidManifest.xml`. |
-| NFR-07 | Zanesljivost | Aplikacija ne uporablja omrežja, zato deluje brez povezave. Izjema je prvi prenos modula skenerja. | Skeniranje v načinu letala. |
+| NFR-06 | Varnost (MASVS-PLATFORM) | Od uporabnika zahteva samo dovoljenje `CAMERA`, in to šele ob prvem skeniranju. | Pregled `AndroidManifest.xml`, ročni test. |
+| NFR-07 | Zanesljivost | Skeniranje deluje brez povezave že ob prvem zagonu, ker je model vključen v aplikacijo. | Skeniranje v načinu letala; `QrDecodeTest`. |
 
 ### 3.1 Osebni podatki in dovoljenja
 
-Aplikacija ne zbira osebnih podatkov in ne zahteva dovoljenj. Slika s kamere ostane v Google Code Scannerju, aplikacija dobi samo besedilo kode in ga ne shrani.
+Aplikacija sama ne zbira osebnih podatkov. Zahteva dovoljenje `CAMERA`; slike obdela ML Kit na napravi, aplikacija dobi samo besedilo kode in ga ne shrani. Knjižnica ML Kit v manifest doda dovoljenji `INTERNET` in `ACCESS_NETWORK_STATE` ter Googlu pošilja diagnostične podatke o uporabi (https://developers.google.com/ml-kit/terms).
 
 ---
 
@@ -179,11 +185,13 @@ Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, 
 
 #### Skener
 
-Googlov zaslon s kamero. Ko prepozna QR-kodo, se sam zapre. **Pokriva:** US-01
+![Zaslon s kamero](img/skener.png)
+
+Slika s kamere v živo, okvir za kodo in gumb »Nazaj«. Ko prepozna QR-kodo, se sam zapre. **Pokriva:** US-01
 
 #### Paket
 
-Skica manjka; posnetek dodava po preizkusu na telefonu.
+![Zaslon paketa](img/paket.png)
 
 Od zgoraj navzdol: gumb »Nazaj«, številka paketa, opravilo z navodilom (npr. »Premik: premakni paket na navedeno lokacijo.«), lokacija, datum, opomba in spodaj gumb »Opravljeno, skeniraj naslednjega«. **Pokriva:** US-02, US-04
 
@@ -196,27 +204,27 @@ Od zgoraj navzdol: gumb »Nazaj«, številka paketa, opravilo z navodilom (npr. 
 ```mermaid
 flowchart TB
     U([Skladiščnik]) -->|skenira paket| APP[QScan<br/>mobilna aplikacija]
-    APP -->|startScan| EXT[Google Code Scanner<br/>Google Play storitve]
+    APP -->|slika s kamere| EXT[ML Kit Barcode Scanning<br/>vključen v aplikacijo]
 ```
 
 ### 5.2 Vsebniki (C4, raven 2)
 
-V 1. fazi QScan nima strežnika ali baze. Edina zunanja storitev je Google Code Scanner na napravi. Strežnik (Node.js, MariaDB) pride v 2. fazi.
+V 1. fazi QScan nima strežnika ali baze. Edina zunanja knjižnica za podatke je ML Kit Barcode Scanning, ki teče na napravi. Strežnik (Node.js, MariaDB) pride v 2. fazi.
 
 ```mermaid
 flowchart LR
-    APP[QScan<br/>Kotlin, Compose] -->|startScan / rawValue| GS[Google Code Scanner]
+    APP[QScan<br/>Kotlin, Compose, CameraX] -->|okvirji / rawValue| GS[ML Kit Barcode Scanning]
 ```
 
 ### 5.3 Plasti aplikacije
 
-Aplikacija ima eno aktivnost. Zaslona sta Compose funkciji `ScanScreen` in `PackageScreen`. Stanje (vsebina zadnje kode in napaka) je v `MainActivity` v `rememberSaveable`, zato preživi obračanje zaslona. Funkcija `parsePackage` iz vsebine kode naredi `PackageInfo`. Repozitorija in ViewModela v 1. fazi ni, ker ni podatkovnega vira; dodava ju v 2. fazi.
+Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `ScanScreen`, `ScannerScreen` in `PackageScreen`. Stanje (vsebina zadnje kode in napaka) je v `MainActivity` v `rememberSaveable`, zato preživi obračanje zaslona. Funkcija `parsePackage` iz vsebine kode naredi `PackageInfo`. Repozitorija in ViewModela v 1. fazi ni, ker ni podatkovnega vira; dodava ju v 2. fazi.
 
 ```mermaid
 flowchart LR
-    UI[ScanScreen, PackageScreen] --> ST[MainActivity: stanje]
+    UI[ScanScreen, ScannerScreen, PackageScreen] --> ST[MainActivity: stanje]
     ST --> P[parsePackage]
-    ST --> GS[Google Code Scanner]
+    UI --> GS[CameraX in ML Kit]
 ```
 
 ---
@@ -248,32 +256,34 @@ Testne kode so v [`test-qr/`](test-qr/), njihova vsebina v [`payloads.json`](tes
 
 ## 7. Zunanji vmesniki
 
-### 7.1 Google Code Scanner
+### 7.1 ML Kit Barcode Scanning (bundled)
 
 | | |
 |---|---|
-| **Namen** | branje QR-kode s kamero |
-| **Dokumentacija** | https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner |
+| **Namen** | branje QR-kode s slike kamere |
+| **Knjižnica** | `com.google.mlkit:barcode-scanning:17.3.0`, kamera prek CameraX 1.7.0 |
+| **Dokumentacija** | https://developers.google.com/ml-kit/vision/barcode-scanning/android |
 | **Avtentikacija** | brez |
-| **Omejitve** | potrebne so Google Play storitve; modul se prenese ob namestitvi ali prvi uporabi |
+| **Omejitve** | model je v aplikaciji, zato je APK večji (debug približno 39 MB) |
 
 **Zahteva:**
 
 ```kotlin
-GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder()
-    .setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
-    .startScan()
+val scanner = BarcodeScanning.getClient(
+    BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
+controller.setImageAnalysisAnalyzer(executor,
+    MlKitAnalyzer(listOf(scanner), COORDINATE_SYSTEM_ORIGINAL, executor) { frame -> })
 ```
 
-**Odgovor:** `Barcode.rawValue`, besedilo kode.
+**Odgovor:** `Barcode.rawValue` prve prepoznane kode.
 
-**Napake:** ob preklicu aplikacija ne pokaže ničesar. Ob napaki (ni Google Play storitev, modul se še prenaša) izpiše »Skener ni na voljo. …« in ponudi ponovni poskus.
+**Napake:** ob preklicu aplikacija ne pokaže ničesar. Če naprava nima uporabne kamere ali branje spodleti, izpiše »Skener ni na voljo. …«. Če uporabnik ne dovoli kamere, izpiše obvestilo o dovoljenju. V obeh primerih ponudi ponovni poskus.
 
 ### API-ji naprave
 
 | API | Dovoljenje | Za kaj |
 |---|---|---|
-| kamera (prek Google Code Scannerja) | ni potrebno | skeniranje QR-kode |
+| kamera (CameraX) | `CAMERA` | skeniranje QR-kode |
 
 ---
 
@@ -285,9 +295,9 @@ GmsBarcodeScanning.getClient(context, GmsBarcodeScannerOptions.Builder()
 sequenceDiagram
     actor D as Skladiščnik
     participant A as QScan
-    participant G as Google Code Scanner
+    participant G as CameraX in ML Kit
     D->>A: Skeniraj paket
-    A->>G: startScan()
+    A->>G: preveri dovoljenje, zaženi kamero
     alt koda prebrana
         G-->>A: rawValue
         A->>A: parsePackage(rawValue)
@@ -297,9 +307,9 @@ sequenceDiagram
             A-->>D: »Koda ni prepoznana …«
         end
     else preklic
-        G-->>A: canceled
+        D->>A: Nazaj
     else napaka
-        G-->>A: failure
+        G-->>A: napaka
         A-->>D: »Skener ni na voljo …«
     end
 ```
@@ -326,8 +336,8 @@ stateDiagram-v2
 
 - **Vhod:** besedilo kode (`String`)
 - **Izhod:** `PackageInfo` ali `null`
-- **Pravilo:** besedilo mora biti JSON objekt z `v = 1`, nepraznim `id` in `task` iz `INSPECT`, `MOVE`, `SHIP` (velikost črk ni pomembna). Če je `date` podan, mora ustrezati `\d{4}-\d{2}-\d{2}`. Prazni nizi in `null` pri neobveznih poljih pomenijo, da polja ni.
-- **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 2`, `id` samo s presledki, neznan `task`, datum `26.11.2026` → `null`.
+- **Pravilo:** besedilo mora biti JSON objekt z `v = 1`, nepraznim `id` in `task` iz `INSPECT`, `MOVE`, `SHIP` (velikost črk ni pomembna). Če je `date` podan, mora imeti obliko `YYYY-MM-DD` z mesecem 01–12 in dnem 01–31. Prazni nizi in `null` pri neobveznih poljih pomenijo, da polja ni.
+- **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 2`, `id` samo s presledki, neznan `task`, datum `26.11.2026` ali `2026-13-45` → `null`.
 - **Primer:** `{"v":1,"id":"PKG-1","task":"inspect"}` → `PackageInfo(id = "PKG-1", task = INSPECT)`, datum, lokacija in opomba so `null`.
 
 ---
@@ -336,10 +346,10 @@ stateDiagram-v2
 
 | Zgodba | Prioriteta | Zasloni | Preverjanje | Stanje |
 |---|---|---|---|---|
-| US-01 | Must | Začetni, Skener | ročni test s testnimi kodami 01–03 | v delu: koda narejena, na telefonu ni preverjeno |
-| US-02 | Must | Paket | `PackageParserTest`, ročni test | v delu: parser preverjen, zaslon na telefonu ni preverjen |
-| US-03 | Must | Začetni | `PackageParserTest`, testni kodi 04–05; obvestilo »Skener ni na voljo« preverjeno na emulatorju | v delu: skeniranje kod 04–05 na telefonu ni preverjeno |
-| US-04 | Should | Paket, Skener | ročni test | v delu |
+| US-01 | Must | Začetni, Skener | `QrDecodeTest` (kode 01–05), ročni test na emulatorju | v delu: preverjeno na emulatorju, na telefonu ne |
+| US-02 | Must | Paket | `PackageParserTest`, emulator s kodo 02 | v delu: preverjeno na emulatorju, na telefonu ne |
+| US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, emulator s kodo 05 | v delu: preverjeno na emulatorju, na telefonu ne |
+| US-04 | Should | Paket, Skener | emulator | v delu: preverjeno na emulatorju, na telefonu ne |
 
 ---
 
@@ -349,3 +359,4 @@ stateDiagram-v2
 |---|---|---|
 | 0.1 | 26. 11. 2026 | Prva različica za 1. fazo |
 | 0.2 | 27. 11. 2026 | Prilagoditev predlogi: slovar, scenariji po zgodbah, NFR s preverjanjem, posnetek zaslona, algoritem |
+| 0.3 | 7. 12. 2026 | Google Code Scanner zamenjan z ML Kit Barcode Scanning (bundled) in CameraX; preverjanje datuma; posnetki zaslonov |

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -83,10 +84,12 @@ fun ScanScreen(@StringRes error: Int?, onScan: () -> Unit) {
 
 /** Four corner brackets: the shape of a QR viewfinder without a fake camera feed. */
 @Composable
-private fun ViewfinderMark(color: Color) {
+internal fun ViewfinderMark(color: Color) {
     Box(
         Modifier
-            .fillMaxWidth(0.55f)
+            // Square that fits both ways, so it is not clipped in landscape.
+            .fillMaxSize(0.55f)
+            .wrapContentSize()
             .aspectRatio(1f)
             .drawBehind {
                 val arm = size.minDimension * 0.18f
