@@ -1,25 +1,23 @@
 package com.emp.qscan
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.tooling.preview.PreviewScreenSizes
+import com.emp.qscan.ui.PackageScreen
+import com.emp.qscan.ui.ScanScreen
+import com.emp.qscan.ui.ScannerScreen
 import com.emp.qscan.ui.theme.QScanTheme
 
 class MainActivity : ComponentActivity() {
@@ -28,64 +26,44 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             QScanTheme {
-                QScanApp()
+                Surface(Modifier.fillMaxSize()) { QScanApp() }
             }
         }
     }
 }
 
-@PreviewScreenSizes
 @Composable
 fun QScanApp() {
-    var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.HOME) }
+    // Raw payload survives rotation; parsing is cheap so it is redone on read.
+    var payload by rememberSaveable { mutableStateOf<String?>(null) }
+    var error by rememberSaveable { mutableStateOf<Int?>(null) }
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    val info = payload?.let(::parsePackage)
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            AppDestinations.entries.forEach {
-                item(
-                    icon = {
-                        Icon(
-                            painterResource(it.icon),
-                            contentDescription = it.label
-                        )
-                    },
-                    label = { Text(it.label) },
-                    selected = it == currentDestination,
-                    onClick = { currentDestination = it }
-                )
-            }
-        }
-    ) {
-        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-            Greeting(
-                name = "Android",
-                modifier = Modifier.padding(innerPadding)
-            )
-        }
+    // Answers immediately, without a dialog, when the permission is already granted.
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) scanning = true else error = R.string.error_permission
     }
-}
 
-enum class AppDestinations(
-    val label: String,
-    val icon: Int,
-) {
-    HOME("Home", R.drawable.ic_home),
-    FAVORITES("Favorites", R.drawable.ic_favorite),
-    PROFILE("Profile", R.drawable.ic_account_box),
-}
+    fun scan() {
+        error = null
+        camera.launch(Manifest.permission.CAMERA)
+    }
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    QScanTheme {
-        Greeting("Android")
+    when {
+        scanning -> ScannerScreen(
+            onResult = { raw ->
+                scanning = false
+                if (raw != null && parsePackage(raw) != null) payload = raw else error = R.string.error_invalid
+            },
+            onError = { scanning = false; error = R.string.error_scanner },
+            onCancel = { scanning = false },
+        )
+        info == null -> ScanScreen(error, ::scan)
+        else -> PackageScreen(
+            info,
+            onBack = { payload = null },
+            onDone = { payload = null; scan() },
+        )
     }
 }
