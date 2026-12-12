@@ -4,6 +4,7 @@
     <string name="scan_body">Usmeri kamero v QR-kodo na nalepki. Prikazali se bodo podatki o paketu in naslednji korak.</string>
     <string name="scan_button">Skeniraj paket</string>
     <string name="retry_button">Poskusi znova</string>
+    <string name="scan_finished">Ta paket je že opravljen. Usmeri kamero v naslednjega.</string>
     <string name="error_invalid">Koda ni prepoznana kot QScan paket. Preveri nalepko in poskusi znova.</string>
     <string name="error_scanner">Skener ni na voljo. Preveri kamero in poskusi znova.</string>
     <string name="error_permission">Za skeniranje je potrebno dovoljenje za kamero. Omogoči ga v nastavitvah telefona.</string>
