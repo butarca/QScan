@@ -3,6 +3,7 @@ package com.emp.qscan
 import androidx.annotation.StringRes
 import org.json.JSONException
 import org.json.JSONObject
+import kotlin.math.abs
 
 enum class Task(@param:StringRes val label: Int, @param:StringRes val hint: Int) {
     INSPECT(R.string.task_inspect, R.string.task_inspect_hint),
@@ -31,7 +32,27 @@ fun parsePackage(raw: String): PackageInfo? {
     val id = json.text("id") ?: return null
     val task = Task.entries.firstOrNull { it.name.equals(json.optString("task"), ignoreCase = true) } ?: return null
     val date = json.text("date")?.also { if (!ISO_DATE.matches(it)) return null }
-    return PackageInfo(id, date, task, json.text("loc"), json.text("note"))
+    val location = json.text("loc")
+    // "Move it to the given location" is useless without one.
+    if (task == Task.MOVE && location == null) return null
+    return PackageInfo(id, date, task, location, json.text("note"))
 }
 
 private fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).trim().ifEmpty { null }
+
+/** A QR code in the camera picture; [dx] and [dy] are its distance in pixels from the middle of the viewfinder. */
+data class SeenCode(val raw: String, val dx: Int, val dy: Int)
+
+/**
+ * Picks the code the worker is aiming at: centred inside the viewfinder (a square of [side] pixels), nearest first.
+ * A new QScan code beats [finished], the package just completed, which beats any other QR code.
+ */
+fun pickCode(codes: List<SeenCode>, side: Float, finished: String?): String? {
+    val aimed = codes
+        .filter { abs(it.dx) <= side / 2 && abs(it.dy) <= side / 2 }
+        .sortedBy { it.dx * it.dx + it.dy * it.dy }
+        .map { it.raw }
+    return aimed.firstOrNull { it != finished && parsePackage(it) != null }
+        ?: aimed.firstOrNull { it == finished }
+        ?: aimed.firstOrNull()
+}

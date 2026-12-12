@@ -82,13 +82,16 @@ fun ScanScreen(@StringRes error: Int?, onScan: () -> Unit) {
     }
 }
 
+/** Viewfinder side as a share of the shorter side of the space it is drawn in. */
+internal const val VIEWFINDER_SHARE = 0.55f
+
 /** Four corner brackets: the shape of a QR viewfinder without a fake camera feed. */
 @Composable
 internal fun ViewfinderMark(color: Color) {
     Box(
         Modifier
             // Square that fits both ways, so it is not clipped in landscape.
-            .fillMaxSize(0.55f)
+            .fillMaxSize(VIEWFINDER_SHARE)
             .wrapContentSize()
             .aspectRatio(1f)
             .drawBehind {

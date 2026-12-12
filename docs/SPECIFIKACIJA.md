@@ -5,7 +5,7 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose |
-| **Različica dokumenta** | 0.3, 7. 12. 2026 |
+| **Različica dokumenta** | 0.4, 12. 12. 2026 |
 
 ---
 
@@ -67,11 +67,28 @@ Scenario: skener ni na voljo
   Then se izpiše »Skener ni na voljo. …«
   And gumb se glasi »Poskusi znova«
 
+Scenario: kamera med skeniranjem odpove
+  Given skener je odprt
+  When kamera 5 s ne pošlje nobene slike
+  Then se izpiše »Skener ni na voljo. …«
+  And gumb se glasi »Poskusi znova«
+
+Scenario: več kod na sliki
+  Given kamera vidi več QR-kod
+  When je ena od njih s središčem v okvirju
+  Then aplikacija upošteva samo njo
+  And če je v okvirju več kod, ima veljavna QScan koda prednost, med veljavnimi pa tista, ki je najbližje sredini
+
 Scenario: ni dovoljenja za kamero
   Given skladiščnik ni dovolil uporabe kamere
   When tapne »Skeniraj paket« in dovoljenje zavrne
   Then se izpiše »Za skeniranje je potrebno dovoljenje za kamero. …«
   And gumb se glasi »Poskusi znova«
+
+Scenario: enkratno dovoljenje poteče
+  Given skener je bil odprt, ko je aplikacija odšla v ozadje
+  When dovoljenje za kamero poteče in se skladiščnik vrne v aplikacijo
+  Then se izpiše »Za skeniranje je potrebno dovoljenje za kamero. …«
 
 Scenario: preklic
   Given skener je odprt
@@ -92,7 +109,7 @@ Scenario: vsi podatki
   Then vidi »PKG-000123«, opravilo »Premik«, lokacijo »A-03-2« in datum »26. 11. 2026«
 
 Scenario: manjkajoča neobvezna polja
-  Given koda vsebuje samo "v", "id" in "task"
+  Given koda vsebuje samo "v", "id" in "task" z vrednostjo "INSPECT" ali "SHIP"
   When skladiščnik skenira kodo
   Then vidi številko paketa in opravilo
   And vrstic za datum, lokacijo in opombo ni
@@ -115,6 +132,11 @@ Scenario: nepodprta verzija
   Given skladiščnik je na začetnem zaslonu
   When skenira kodo z "v":2
   Then se izpiše isto obvestilo
+
+Scenario: premik brez lokacije
+  Given skladiščnik je na začetnem zaslonu
+  When skenira kodo s "task":"MOVE" brez "loc"
+  Then se izpiše isto obvestilo
 ```
 
 ### US-04: Naslednji paket
@@ -128,6 +150,11 @@ Scenario: opravljeno
   Given skladiščnik je na zaslonu paketa
   When tapne »Opravljeno, skeniraj naslednjega«
   Then se odpre skener
+
+Scenario: kamera še vidi opravljeni paket
+  Given skladiščnik je tapnil »Opravljeno, skeniraj naslednjega«
+  When je v okvirju še vedno koda istega paketa
+  Then skener ostane odprt in izpiše »Ta paket je že opravljen. Usmeri kamero v naslednjega.«
 
 Scenario: nazaj brez potrditve
   Given skladiščnik je na zaslonu paketa
@@ -187,7 +214,7 @@ Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, 
 
 ![Zaslon s kamero](img/skener.png)
 
-Slika s kamere v živo, okvir za kodo in gumb »Nazaj«. Ko prepozna QR-kodo, se sam zapre. **Pokriva:** US-01
+Slika s kamere v živo, okvir za kodo in gumb »Nazaj«. Ko v okvirju prepozna QR-kodo, se sam zapre; pravkar opravljeni paket preskoči in to izpiše. **Pokriva:** US-01, US-04
 
 #### Paket
 
@@ -218,7 +245,7 @@ flowchart LR
 
 ### 5.3 Plasti aplikacije
 
-Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `ScanScreen`, `ScannerScreen` in `PackageScreen`. Stanje (vsebina zadnje kode in napaka) je v `MainActivity` v `rememberSaveable`, zato preživi obračanje zaslona. Funkcija `parsePackage` iz vsebine kode naredi `PackageInfo`. Repozitorija in ViewModela v 1. fazi ni, ker ni podatkovnega vira; dodava ju v 2. fazi.
+Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `ScanScreen`, `ScannerScreen` in `PackageScreen`. Stanje (vsebina zadnje kode, pravkar opravljeni paket in napaka) je v `MainActivity` v `rememberSaveable`, zato preživi obračanje zaslona. Funkcija `parsePackage` iz vsebine kode naredi `PackageInfo`. Repozitorija in ViewModela v 1. fazi ni, ker ni podatkovnega vira; dodava ju v 2. fazi.
 
 ```mermaid
 flowchart LR
@@ -245,10 +272,10 @@ Aplikacija ničesar ne shranjuje. Edini podatek je vsebina QScan kode, JSON z en
 | `id` | string | da | številka paketa, ne sme biti prazna |
 | `task` | string | da | `INSPECT`, `MOVE` ali `SHIP` |
 | `date` | string | ne | datum v obliki `YYYY-MM-DD` |
-| `loc` | string | ne | lokacija v skladišču |
+| `loc` | string | pri `MOVE` | lokacija v skladišču |
 | `note` | string | ne | dodatno navodilo |
 
-**Hramba:** samo v QR-kodi. Aplikacija drži vsebino zadnje kode v pomnilniku, dokler je zaslon paketa odprt. V 2. fazi bo koda vsebovala samo `id`, podatki bodo na strežniku.
+**Hramba:** samo v QR-kodi. Aplikacija drži vsebino zadnje kode v pomnilniku, dokler je odprt zaslon paketa ali skener za naslednji paket. V 2. fazi bo koda vsebovala samo `id`, podatki bodo na strežniku.
 
 Testne kode so v [`test-qr/`](test-qr/), njihova vsebina v [`payloads.json`](test-qr/payloads.json).
 
@@ -272,12 +299,12 @@ Testne kode so v [`test-qr/`](test-qr/), njihova vsebina v [`payloads.json`](tes
 val scanner = BarcodeScanning.getClient(
     BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
 controller.setImageAnalysisAnalyzer(executor,
-    MlKitAnalyzer(listOf(scanner), COORDINATE_SYSTEM_ORIGINAL, executor) { frame -> })
+    MlKitAnalyzer(listOf(scanner), COORDINATE_SYSTEM_VIEW_REFERENCED, executor) { frame -> })
 ```
 
-**Odgovor:** `Barcode.rawValue` prve prepoznane kode.
+**Odgovor:** `Barcode.rawValue` in `Barcode.boundingBox` vseh prepoznanih kod; `pickCode` izbere tisto v okvirju.
 
-**Napake:** ob preklicu aplikacija ne pokaže ničesar. Če naprava nima uporabne kamere ali branje spodleti, izpiše »Skener ni na voljo. …«. Če uporabnik ne dovoli kamere, izpiše obvestilo o dovoljenju. V obeh primerih ponudi ponovni poskus.
+**Napake:** ob preklicu aplikacija ne pokaže ničesar. Če naprava nima uporabne kamere, branje spodleti ali kamera 5 s ne pošlje slike, izpiše »Skener ni na voljo. …«. Če uporabnik ne dovoli kamere, izpiše obvestilo o dovoljenju. V obeh primerih ponudi ponovni poskus.
 
 ### API-ji naprave
 
@@ -336,8 +363,8 @@ stateDiagram-v2
 
 - **Vhod:** besedilo kode (`String`)
 - **Izhod:** `PackageInfo` ali `null`
-- **Pravilo:** besedilo mora biti JSON objekt z `v = 1`, nepraznim `id` in `task` iz `INSPECT`, `MOVE`, `SHIP` (velikost črk ni pomembna). Če je `date` podan, mora imeti obliko `YYYY-MM-DD` z mesecem 01–12 in dnem 01–31. Prazni nizi in `null` pri neobveznih poljih pomenijo, da polja ni.
-- **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 2`, `id` samo s presledki, neznan `task`, datum `26.11.2026` ali `2026-13-45` → `null`.
+- **Pravilo:** besedilo mora biti JSON objekt z `v = 1`, nepraznim `id` in `task` iz `INSPECT`, `MOVE`, `SHIP` (velikost črk ni pomembna). Pri `MOVE` je obvezen tudi `loc`. Če je `date` podan, mora imeti obliko `YYYY-MM-DD` z mesecem 01–12 in dnem 01–31. Prazni nizi in `null` pri neobveznih poljih pomenijo, da polja ni.
+- **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 2`, `id` samo s presledki, neznan `task`, `MOVE` brez `loc`, datum `26.11.2026` ali `2026-13-45` → `null`.
 - **Primer:** `{"v":1,"id":"PKG-1","task":"inspect"}` → `PackageInfo(id = "PKG-1", task = INSPECT)`, datum, lokacija in opomba so `null`.
 
 ---
@@ -346,10 +373,10 @@ stateDiagram-v2
 
 | Zgodba | Prioriteta | Zasloni | Preverjanje | Stanje |
 |---|---|---|---|---|
-| US-01 | Must | Začetni, Skener | `QrDecodeTest` (kode 01–05), ročni test na emulatorju | v delu: preverjeno na emulatorju, na telefonu ne |
+| US-01 | Must | Začetni, Skener | `QrDecodeTest` (kode 01–05), `PackageParserTest` (izbira kode), ročni test na emulatorju | v delu: preverjeno na emulatorju, na telefonu ne |
 | US-02 | Must | Paket | `PackageParserTest`, emulator s kodo 02 | v delu: preverjeno na emulatorju, na telefonu ne |
 | US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, emulator s kodo 05 | v delu: preverjeno na emulatorju, na telefonu ne |
-| US-04 | Should | Paket, Skener | emulator | v delu: preverjeno na emulatorju, na telefonu ne |
+| US-04 | Should | Paket, Skener | `PackageParserTest` (izbira kode), emulator | v delu: preverjeno na emulatorju, na telefonu ne |
 
 ---
 
@@ -360,3 +387,4 @@ stateDiagram-v2
 | 0.1 | 26. 11. 2026 | Prva različica za 1. fazo |
 | 0.2 | 27. 11. 2026 | Prilagoditev predlogi: slovar, scenariji po zgodbah, NFR s preverjanjem, posnetek zaslona, algoritem |
 | 0.3 | 7. 12. 2026 | Google Code Scanner zamenjan z ML Kit Barcode Scanning (bundled) in CameraX; preverjanje datuma; posnetki zaslonov |
+| 0.4 | 12. 12. 2026 | `MOVE` zahteva lokacijo; skener upošteva samo kodo v okvirju, preskoči pravkar opravljeni paket in javi odpoved kamere. Spremembe skenerja so preverjene na emulatorju (API 37), na telefonu še ne. |
