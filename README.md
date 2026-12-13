@@ -4,7 +4,7 @@ Android aplikacija za skladišče: skeniraš QR-kodo na paketu in vidiš, kaj mo
 
 Specifikacija: [docs/SPECIFIKACIJA.md](docs/SPECIFIKACIJA.md)
 
-## Zagon
+## Aplikacija
 
 Potrebuješ napravo z Androidom 7.0 ali novejšim s kamero. QR-kode bere ML Kit Barcode Scanning, model je vključen v aplikacijo.
 
@@ -15,3 +15,31 @@ Potrebuješ napravo z Androidom 7.0 ali novejšim s kamero. QR-kode bere ML Kit 
 ```
 
 Testne QR-kode so v [docs/test-qr/](docs/test-qr/).
+
+## Strežnik
+
+Aplikacija ga še ne uporablja. Potrebuješ [Node.js](https://nodejs.org/) 22 ali novejši in [MariaDB](https://mariadb.org/download/).
+
+1. V odjemalcu MariaDB kot `root` enkrat ustvari bazi in uporabnika. Namesto `GESLO` vpiši svoje geslo.
+
+   ```sql
+   CREATE DATABASE qscan CHARACTER SET utf8mb4;
+   CREATE DATABASE qscan_test CHARACTER SET utf8mb4;
+   CREATE USER 'qscan'@'localhost' IDENTIFIED BY 'GESLO';
+   GRANT ALL ON qscan.* TO 'qscan'@'localhost';
+   GRANT ALL ON qscan_test.* TO 'qscan'@'localhost';
+   ```
+
+2. V mapi `server/` kopiraj `.env.example` v `.env` in vanj med narekovaja vpiši isto geslo. Datoteka `.env` ne gre v Git.
+
+3. V mapi `server/` zaženi:
+
+   ```
+   npm install
+   npm run seed
+   npm start
+   ```
+
+`npm run seed` **izbriše vse podatke** v bazi `qscan` in vpiše testne. Testna uporabnika sta `ana` in `marko`, geslo obeh je `qscan-demo`.
+
+`npm test` uporablja ločeno bazo `qscan_test`.

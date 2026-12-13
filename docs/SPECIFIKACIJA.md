@@ -5,9 +5,9 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
-| **Različica dokumenta** | 0.5, 13. 12. 2026 |
+| **Različica dokumenta** | 0.6, 13. 12. 2026 |
 
-> **Stanje:** 1. faza je narejena. Deli z oznako **2. faza** ali **3. faza** opisujejo dogovorjeni načrt in še niso narejeni. Stanje po zgodbah je v poglavju 9.
+> **Stanje:** 1. faza je narejena. Deli z oznako **2. faza** ali **3. faza** opisujejo dogovorjeni načrt. Od 2. faze so na strežniku narejene tabele, testni podatki, prijava in odjava, v aplikaciji še nič. Stanje po zgodbah je v poglavju 9.
 
 ---
 
@@ -641,7 +641,7 @@ controller.setImageAnalysisAnalyzer(executor,
 | `GET /scans` | | 200 seznam zadnjih 50 lastnih skeniranj | |
 | `GET /tasks` (3. faza) | | 200 seznam opravil | |
 
-Skupne napake: 400 `bad_request` za manjkajoče ali napačne podatke, 401 `unauthorized` za manjkajoč ali potekel žeton, 500 `server_error`. Telo napake je `{"error":"<koda>"}`; besedilo za uporabnika določi aplikacija.
+Skupne napake: 400 `bad_request` za manjkajoče ali napačne podatke, 401 `unauthorized` za manjkajoč ali potekel žeton, 404 `not_found` za neobstoječo pot, 500 `server_error`. Telo napake je `{"error":"<koda>"}`; besedilo za uporabnika določi aplikacija.
 
 **Paket**, odgovor na `POST /packages/PKG-000123/scan`:
 
@@ -822,7 +822,7 @@ stateDiagram-v2
 | US-02 | Must | Paket | `PackageParserTest`, emulator s kodo 02; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
 | US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, emulator s kodo 05; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
 | US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), emulator; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
-| US-05 | Must | Prijava, Začetni | test strežnika, ročni test | načrtovano, 2. faza |
+| US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, ročni test | 2. faza: strežnik narejen, aplikacija načrtovana |
 | US-06 | Must | Zgodovina | test strežnika, ročni test | načrtovano, 2. faza |
 | US-07 | Must | Prijava, Začetni, Paket, Zgodovina | ročni test z ustavljenim strežnikom | načrtovano, 2. faza |
 | US-08 | Could | Opravila | test strežnika, ročni test | načrtovano, 3. faza |
@@ -851,3 +851,4 @@ stateDiagram-v2
 | 0.3 | 7. 12. 2026 | Google Code Scanner zamenjan z ML Kit Barcode Scanning (bundled) in CameraX; preverjanje datuma; posnetki zaslonov |
 | 0.4 | 12. 12. 2026 | `MOVE` zahteva lokacijo; skener upošteva samo kodo v okvirju, preskoči pravkar opravljeni paket in javi odpoved kamere. Spremembe skenerja so preverjene na emulatorju (API 37), na telefonu še ne. |
 | 0.5 | 13. 12. 2026 | Načrt 2. in 3. faze: prijava, strežnik, baza, več opravil na paket, zgodovina, seznam opravil, nova oblika kode; US-04 je po novem Must; razlog za ML Kit namesto knjižnice iz prijave |
+| 0.6 | 13. 12. 2026 | Strežnik: tabele, skripta s testnimi podatki, prijava in odjava, preverjeno na MariaDB 13.1; nova napaka `not_found` |
