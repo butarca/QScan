@@ -1,5 +1,17 @@
 <resources>
     <string name="app_name">QScan</string>
+    <string name="login_title">Prijava</string>
+    <string name="login_username">Uporabniško ime</string>
+    <string name="login_password">Geslo</string>
+    <string name="login_server">Naslov strežnika</string>
+    <string name="login_server_hint">Na primer 192.168.1.20</string>
+    <string name="login_button">Prijava</string>
+    <string name="login_busy">Prijavljanje …</string>
+    <string name="logout">Odjava</string>
+    <string name="error_credentials">Napačno uporabniško ime ali geslo.</string>
+    <string name="error_unreachable">Strežnik ni dosegljiv. Preveri povezavo in poskusi znova.</string>
+    <string name="error_server">Strežnik je javil napako. Preveri naslov strežnika in poskusi znova.</string>
+    <string name="error_address">Naslov strežnika ni pravilen. Vpiši na primer 192.168.1.20.</string>
     <string name="scan_title">Skeniraj kodo na paketu</string>
     <string name="scan_body">Usmeri kamero v QR-kodo na nalepki. Prikazali se bodo podatki o paketu in naslednji korak.</string>
     <string name="scan_button">Skeniraj paket</string>

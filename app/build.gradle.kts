@@ -12,7 +12,8 @@ android {
     defaultConfig {
         applicationId = "com.emp.qscan"
         minSdk = 24
-        targetSdk = 37
+        // Apps targeting 37 are blocked from the local network by default, and the demo server runs there.
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 

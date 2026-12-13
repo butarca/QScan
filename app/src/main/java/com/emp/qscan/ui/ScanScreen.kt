@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,15 +39,20 @@ import com.emp.qscan.R
 import com.emp.qscan.ui.theme.QScanTheme
 
 @Composable
-fun ScanScreen(@StringRes error: Int?, onScan: () -> Unit) {
+fun ScanScreen(userName: String, @StringRes error: Int?, onScan: () -> Unit, onLogout: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
             .safeDrawingPadding()
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(40.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(userName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onLogout, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.logout), style = MaterialTheme.typography.titleSmall)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.scan_title), style = MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(12.dp))
         Text(
@@ -57,22 +63,7 @@ fun ScanScreen(@StringRes error: Int?, onScan: () -> Unit) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             ViewfinderMark(MaterialTheme.colorScheme.outlineVariant)
         }
-        if (error != null) {
-            Row(
-                Modifier
-                    .padding(bottom = 16.dp)
-                    .height(IntrinsicSize.Min)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            ) {
-                Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.error))
-                Text(
-                    stringResource(error),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
-            }
-        }
+        if (error != null) ErrorMessage(error)
         Button(onClick = onScan, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text(
                 stringResource(if (error == null) R.string.scan_button else R.string.retry_button),
@@ -80,6 +71,22 @@ fun ScanScreen(@StringRes error: Int?, onScan: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+internal fun ErrorMessage(@StringRes error: Int) = Row(
+    Modifier
+        .padding(bottom = 16.dp)
+        .height(IntrinsicSize.Min)
+        .semantics { liveRegion = LiveRegionMode.Polite },
+) {
+    Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.error))
+    Text(
+        stringResource(error),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(start = 12.dp),
+    )
 }
 
 /** Viewfinder side as a share of the shorter side of the space it is drawn in. */
@@ -111,4 +118,4 @@ internal fun ViewfinderMark(color: Color) {
 
 @Preview(showSystemUi = true)
 @Composable
-private fun ScanPreview() = QScanTheme { Surface { ScanScreen(R.string.error_invalid) {} } }
+private fun ScanPreview() = QScanTheme { Surface { ScanScreen("Ana Kovač", R.string.error_invalid, {}, {}) } }
