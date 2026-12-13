@@ -6,7 +6,7 @@ Specifikacija: [docs/SPECIFIKACIJA.md](docs/SPECIFIKACIJA.md)
 
 ## Aplikacija
 
-Potrebuješ napravo z Androidom 7.0 ali novejšim s kamero. QR-kode bere ML Kit Barcode Scanning, model je vključen v aplikacijo.
+Potrebuješ napravo z Androidom 7.0 ali novejšim s kamero in zagnan [strežnik](#strežnik) za prijavo. QR-kode bere ML Kit Barcode Scanning, model je vključen v aplikacijo.
 
 ```
 ./gradlew :app:installDebug
@@ -14,11 +14,13 @@ Potrebuješ napravo z Androidom 7.0 ali novejšim s kamero. QR-kode bere ML Kit 
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
+Ob prijavi vpiši naslov strežnika: v emulatorju `10.0.2.2`, na telefonu naslov računalnika v istem omrežju (`ipconfig`, vrstica »IPv4 Address«).
+
 Testne QR-kode so v [docs/test-qr/](docs/test-qr/).
 
 ## Strežnik
 
-Aplikacija ga še ne uporablja. Potrebuješ [Node.js](https://nodejs.org/) 22 ali novejši in [MariaDB](https://mariadb.org/download/).
+Aplikacija ga za zdaj uporablja samo za prijavo. Potrebuješ [Node.js](https://nodejs.org/) 22 ali novejši in [MariaDB](https://mariadb.org/download/).
 
 1. V odjemalcu MariaDB kot `root` enkrat ustvari bazi in uporabnika. Namesto `GESLO` vpiši svoje geslo.
 

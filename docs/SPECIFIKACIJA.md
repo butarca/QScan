@@ -5,9 +5,9 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
-| **Različica dokumenta** | 0.6, 13. 12. 2026 |
+| **Različica dokumenta** | 0.7, 13. 12. 2026 |
 
-> **Stanje:** 1. faza je narejena. Deli z oznako **2. faza** ali **3. faza** opisujejo dogovorjeni načrt. Od 2. faze so na strežniku narejene tabele, testni podatki, prijava in odjava, v aplikaciji še nič. Stanje po zgodbah je v poglavju 9.
+> **Stanje:** 1. faza je narejena. Deli z oznako **2. faza** ali **3. faza** opisujejo dogovorjeni načrt. Od 2. faze so narejeni prijava in odjava v aplikaciji in na strežniku, tabele in testni podatki. Podatki o paketu so še vedno iz QR-kode, obvestilo o potekli prijavi pride s skeniranjem prek strežnika. Stanje po zgodbah je v poglavju 9.
 
 ---
 
@@ -252,6 +252,16 @@ Scenario: odjava
   When skladiščnik tapne »Odjava«
   Then se odpre zaslon za prijavo
   And stari žeton na strežniku ne velja več
+
+Scenario: odjava brez povezave
+  Given strežnik ni dosegljiv
+  When skladiščnik tapne »Odjava«
+  Then se odpre zaslon za prijavo in žeton se izbriše s telefona
+  And žeton na strežniku poteče 12 ur po prijavi
+
+Scenario: napačen naslov strežnika
+  When vpiše naslov, ki ni veljaven, npr. »192.168.1,20«
+  Then se izpiše »Naslov strežnika ni pravilen. Vpiši na primer 192.168.1.20.«
 ```
 
 ### US-06: Zgodovina skeniranj (2. faza)
@@ -306,6 +316,11 @@ Scenario: odgovor strežnika se izgubi
   When skladiščnik znova tapne »Opravljeno«
   Then opravilo ostane zaključeno enkrat
   And zaslon pokaže naslednje opravilo paketa
+
+Scenario: strežnik javi napako
+  Given na vpisanem naslovu odgovori strežnik z napako ali drug program
+  When aplikacija pokliče strežnik
+  Then se izpiše »Strežnik je javil napako. Preveri naslov strežnika in poskusi znova.«
 ```
 
 ### US-08: Načrtovana opravila (3. faza)
@@ -354,7 +369,7 @@ Opravilo se zaključi samo s skeniranjem paketa, ne s seznama.
 | NFR-09 | Varnost (MASVS-AUTH), 2. faza | Vse poti razen `POST /login` brez veljavnega žetona vrnejo 401. | Test strežnika za vsako pot. |
 | NFR-10 | Varnost (MASVS-CODE), 2. faza | Vrednosti iz zahtev gredo v SQL samo kot parametri. | Pregled kode; test z narekovajem v `id`. |
 | NFR-11 | Zanesljivost, 2. faza | Ponovljena ali sočasna zahteva opravila ne zaključi dvakrat. | Test strežnika z dvema sočasnima zahtevama. |
-| NFR-12 | Zanesljivost, 2. faza | Če strežnik ne odgovori v 5 s, aplikacija pokaže obvestilo. | Ročni test z ustavljenim strežnikom. |
+| NFR-12 | Zanesljivost, 2. faza | Če strežnik ne odgovori v 5 s, aplikacija pokaže obvestilo. | `QScanRepositoryTest`; ročni test z ustavljenim strežnikom. |
 
 ### 3.1 Osebni podatki in dovoljenja
 
@@ -364,7 +379,7 @@ Opravilo se zaključi samo s skeniranjem paketa, ne s seznama.
 
 - zaposleni vidi samo svojo zgodovino,
 - za predstavitev so v bazi samo izmišljene osebe,
-- aplikacija na napravi hrani samo žeton, ime uporabnika in naslov strežnika; varnostno kopiranje je izklopljeno (`allowBackup="false"`).
+- aplikacija na napravi hrani samo žeton, ime uporabnika in naslov strežnika; varnostno kopiranje je izklopljeno (`allowBackup="false"`), prenos na nov telefon pa teh podatkov ne vključi.
 
 **Omejitev:** strežnik za predstavitev teče na prenosniku v lokalnem omrežju prek HTTP brez šifriranja, zato lahko geslo in žeton prebere, kdor prisluškuje omrežju. HTTP je dovoljen samo v različici debug. Za pravo uporabo bi bil potreben HTTPS.
 
@@ -407,7 +422,7 @@ Potekla prijava odpre zaslon Prijava z vsakega zaslona, ki kliče strežnik.
 
 ### 4.2 Zasloni
 
-Posnetki so iz 1. faze. Posnetke novih zaslonov dodava, ko bodo narejeni.
+Posnetki so iz 1. faze, razen zaslona Prijava. Posnetke drugih novih zaslonov dodava, ko bodo narejeni.
 
 #### Začetni zaslon
 
@@ -429,7 +444,9 @@ Od zgoraj navzdol: gumb »Nazaj«, številka paketa, opravilo z navodilom (npr. 
 
 #### Prijava (2. faza)
 
-Polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«. Naslov strežnika si aplikacija zapomni. Obvestilo o napaki je nad gumbom. **Pokriva:** US-05, US-07
+![Zaslon za prijavo z obvestilom o napaki](img/prijava.png)
+
+Polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«, ki deluje, ko so izpolnjena vsa polja. Za naslov zadošča npr. `192.168.1.20`; aplikacija sama doda `http://` in vrata 3000. Naslov si zapomni. Obvestilo o napaki je nad gumbom. **Pokriva:** US-05, US-07
 
 #### Zgodovina (2. faza)
 
@@ -482,7 +499,7 @@ flowchart LR
     UI --> GS[CameraX in ML Kit]
 ```
 
-**2. faza:** stanje se iz `MainActivity` preseli v `QScanViewModel`. `QScanRepository` kliče strežnik in hrani žeton ter naslov strežnika. Iz vsebine kode aplikacija prebere samo številko paketa.
+**2. faza:** `QScanRepository` kliče strežnik in hrani žeton ter naslov strežnika, `QScanViewModel` hrani stanje prijave. Stanje skeniranja je še v `MainActivity`; v `QScanViewModel` se preseli, ko bodo podatki o paketu s strežnika. Iz vsebine kode aplikacija prebere samo številko paketa.
 
 ```mermaid
 flowchart LR
@@ -680,7 +697,7 @@ Skupne napake: 400 `bad_request` za manjkajoče ali napačne podatke, 401 `unaut
 | API | Dovoljenje | Za kaj |
 |---|---|---|
 | kamera (CameraX) | `CAMERA` | skeniranje QR-kode |
-| omrežje (2. faza) | `INTERNET` | klici strežnika |
+| omrežje (2. faza) | `INTERNET` | klici strežnika s `HttpURLConnection`, brez dodatne knjižnice |
 
 ---
 
@@ -822,9 +839,9 @@ stateDiagram-v2
 | US-02 | Must | Paket | `PackageParserTest`, emulator s kodo 02; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
 | US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, emulator s kodo 05; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
 | US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), emulator; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
-| US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, ročni test | 2. faza: strežnik narejen, aplikacija načrtovana |
+| US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza: prijava in odjava narejeni in preverjeni na emulatorju, na telefonu ne; obvestilo o potekli prijavi načrtovano |
 | US-06 | Must | Zgodovina | test strežnika, ročni test | načrtovano, 2. faza |
-| US-07 | Must | Prijava, Začetni, Paket, Zgodovina | ročni test z ustavljenim strežnikom | načrtovano, 2. faza |
+| US-07 | Must | Prijava, Začetni, Paket, Zgodovina | `QScanRepositoryTest`, ročni test brez povezave | 2. faza: pri prijavi narejeno in preverjeno na emulatorju, drugje načrtovano |
 | US-08 | Could | Opravila | test strežnika, ročni test | načrtovano, 3. faza |
 
 ### 9.1 Vrstni red izvedbe
@@ -852,3 +869,4 @@ stateDiagram-v2
 | 0.4 | 12. 12. 2026 | `MOVE` zahteva lokacijo; skener upošteva samo kodo v okvirju, preskoči pravkar opravljeni paket in javi odpoved kamere. Spremembe skenerja so preverjene na emulatorju (API 37), na telefonu še ne. |
 | 0.5 | 13. 12. 2026 | Načrt 2. in 3. faze: prijava, strežnik, baza, več opravil na paket, zgodovina, seznam opravil, nova oblika kode; US-04 je po novem Must; razlog za ML Kit namesto knjižnice iz prijave |
 | 0.6 | 13. 12. 2026 | Strežnik: tabele, skripta s testnimi podatki, prijava in odjava, preverjeno na MariaDB 13.1; nova napaka `not_found` |
+| 0.7 | 13. 12. 2026 | Aplikacija: zaslon za prijavo, odjava in povezava s strežnikom; `targetSdk` 36; nova scenarija za odjavo brez povezave in napačen naslov strežnika ter obvestilo o napaki strežnika |

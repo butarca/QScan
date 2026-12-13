@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The demo server has no HTTPS. Release builds keep unencrypted traffic blocked. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>
