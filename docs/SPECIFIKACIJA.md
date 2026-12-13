@@ -5,9 +5,9 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
-| **Različica dokumenta** | 0.7, 13. 12. 2026 |
+| **Različica dokumenta** | 0.8, 13. 12. 2026 |
 
-> **Stanje:** 1. faza je narejena. Deli z oznako **2. faza** ali **3. faza** opisujejo dogovorjeni načrt. Od 2. faze so narejeni prijava in odjava v aplikaciji in na strežniku, tabele in testni podatki. Podatki o paketu so še vedno iz QR-kode, obvestilo o potekli prijavi pride s skeniranjem prek strežnika. Stanje po zgodbah je v poglavju 9.
+> **Stanje:** 1. faza je narejena. Od 2. faze so narejeni prijava in odjava v aplikaciji in na strežniku ter strežniške poti za skeniranje, zaključek opravila in zgodovino. Aplikacija teh poti še ne uporablja: podatki o paketu so še vedno iz QR-kode, obvestilo o potekli prijavi pride s povezavo skeniranja s strežnikom. Stanje po zgodbah je v poglavju 9.
 
 ---
 
@@ -840,7 +840,7 @@ stateDiagram-v2
 | US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, emulator s kodo 05; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
 | US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), emulator; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
 | US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza: prijava in odjava narejeni in preverjeni na emulatorju, na telefonu ne; obvestilo o potekli prijavi načrtovano |
-| US-06 | Must | Zgodovina | test strežnika, ročni test | načrtovano, 2. faza |
+| US-06 | Must | Zgodovina | `server/test/server.test.js`, ročni test | 2. faza: strežnik narejen; zaslon načrtovan |
 | US-07 | Must | Prijava, Začetni, Paket, Zgodovina | `QScanRepositoryTest`, ročni test brez povezave | 2. faza: pri prijavi narejeno in preverjeno na emulatorju, drugje načrtovano |
 | US-08 | Could | Opravila | test strežnika, ročni test | načrtovano, 3. faza |
 
@@ -851,7 +851,7 @@ stateDiagram-v2
 | 1 | Dokumentacija | ta različica specifikacije | |
 | 2 | Strežnik | tabele, skripta s testnimi podatki, prijava | US-05 |
 | 3 | Aplikacija | zaslon za prijavo, povezava s strežnikom | US-05, US-07 |
-| 4 | Strežnik | skeniranje, zaključek opravila, zgodovina | US-02, US-03, US-04, US-06 |
+| 4 | Strežnik | skeniranje, zaključek opravila, zgodovina: narejeno | US-02, US-03, US-04, US-06 |
 | 5 | Aplikacija | paket s strežnika, več korakov, nova oblika kode in testne kode | US-02, US-03, US-04, US-07 |
 | 6 | Aplikacija | zgodovina | US-06 |
 | 7 | Oboje | seznam opravil, če ostane čas | US-08 |
@@ -870,3 +870,4 @@ stateDiagram-v2
 | 0.5 | 13. 12. 2026 | Načrt 2. in 3. faze: prijava, strežnik, baza, več opravil na paket, zgodovina, seznam opravil, nova oblika kode; US-04 je po novem Must; razlog za ML Kit namesto knjižnice iz prijave |
 | 0.6 | 13. 12. 2026 | Strežnik: tabele, skripta s testnimi podatki, prijava in odjava, preverjeno na MariaDB 13.1; nova napaka `not_found` |
 | 0.7 | 13. 12. 2026 | Aplikacija: zaslon za prijavo, odjava in povezava s strežnikom; `targetSdk` 36; nova scenarija za odjavo brez povezave in napačen naslov strežnika ter obvestilo o napaki strežnika |
+| 0.8 | 13. 12. 2026 | Strežnik: skeniranje paketa, zaključevanje opravil in zgodovina; aplikacija teh poti še ne uporablja |

@@ -49,6 +49,73 @@ app.post('/logout', async (req, res) => {
   res.status(204).end()
 })
 
+async function packageInfo(db, id) {
+  const [pkg] = await db.query(
+    "SELECT id, DATE_FORMAT(date, '%Y-%m-%d') AS date, note FROM packages WHERE id = ?", [id])
+  if (!pkg) return null
+  const tasks = await db.query(
+    'SELECT id, step, type, location, completed_at FROM tasks WHERE package_id = ? ORDER BY step', [pkg.id])
+  const task = tasks.find(row => row.completed_at === null)
+  return { ...pkg, stepCount: tasks.length, task: task ? { id: task.id, step: task.step, type: task.type, location: task.location } : null }
+}
+
+app.post('/packages/:id/scan', async (req, res) => {
+  const pkg = await packageInfo(pool, req.params.id)
+  if (!pkg) return res.status(404).json({ error: 'package_not_found' })
+  const { insertId } = await pool.query(
+    'INSERT INTO scans (package_id, user_id, scanned_at) VALUES (?, ?, UTC_TIMESTAMP())', [pkg.id, req.session.user_id])
+  res.json({ scanId: Number(insertId), package: pkg })
+})
+
+app.post('/tasks/:id/complete', async (req, res) => {
+  const { scanId } = req.body ?? {}
+  if (!/^[1-9]\d*$/.test(req.params.id))
+    return res.status(400).json({ error: 'bad_request' })
+
+  const [reference] = await pool.query('SELECT package_id FROM tasks WHERE id = ?', [req.params.id])
+  if (!reference) return res.status(404).json({ error: 'task_not_found' })
+  if (!Number.isSafeInteger(scanId) || scanId <= 0) return res.status(400).json({ error: 'bad_request' })
+
+  const db = await pool.getConnection()
+  try {
+    await db.beginTransaction()
+    await db.query('SELECT id FROM packages WHERE id = ? FOR UPDATE', [reference.package_id])
+    const [task] = await db.query('SELECT id, package_id, completed_scan_id FROM tasks WHERE id = ?', [req.params.id])
+    if (!task) return res.status(404).json({ error: 'task_not_found' })
+    const [scan] = await db.query('SELECT id FROM scans WHERE id = ? AND user_id = ? AND package_id = ?',
+      [scanId, req.session.user_id, task.package_id])
+    if (!scan) return res.status(400).json({ error: 'bad_request' })
+
+    const pkg = await packageInfo(db, task.package_id)
+    if (task.completed_scan_id !== scanId) {
+      if (pkg.task?.id !== task.id) return res.status(409).json({ error: 'task_not_open', package: pkg })
+      await db.query('UPDATE tasks SET completed_at = UTC_TIMESTAMP(), completed_scan_id = ? WHERE id = ?', [scanId, task.id])
+    }
+    const updated = await packageInfo(db, task.package_id)
+    await db.commit()
+    res.json({ package: updated })
+  } finally {
+    await db.release()
+  }
+})
+
+app.get('/scans', async (req, res) => {
+  const rows = await pool.query(
+    `SELECT s.id, s.package_id AS packageId,
+       DATE_FORMAT(s.scanned_at, '%Y-%m-%dT%H:%i:%sZ') AS scannedAt,
+       t.step, t.type, t.location
+     FROM (SELECT id, package_id, scanned_at FROM scans WHERE user_id = ? ORDER BY scanned_at DESC, id DESC LIMIT 50) s
+     LEFT JOIN tasks t ON t.completed_scan_id = s.id
+     ORDER BY s.scanned_at DESC, s.id DESC, t.step`, [req.session.user_id])
+  const scans = []
+  for (const row of rows) {
+    if (scans.at(-1)?.id !== row.id)
+      scans.push({ id: row.id, packageId: row.packageId, scannedAt: row.scannedAt, completed: [] })
+    if (row.step !== null) scans.at(-1).completed.push({ step: row.step, type: row.type, location: row.location })
+  }
+  res.json(scans)
+})
+
 app.use((req, res) => res.status(404).json({ error: 'not_found' }))
 
 app.use((err, req, res, next) => {
