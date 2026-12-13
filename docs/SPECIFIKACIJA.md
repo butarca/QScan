@@ -4,8 +4,10 @@
 |---|---|
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
-| **Platforma in orodja** | Android, Kotlin + Jetpack Compose |
-| **Različica dokumenta** | 0.4, 12. 12. 2026 |
+| **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
+| **Različica dokumenta** | 0.5, 13. 12. 2026 |
+
+> **Stanje:** 1. faza je narejena. Deli z oznako **2. faza** ali **3. faza** opisujejo dogovorjeni načrt in še niso narejeni. Stanje po zgodbah je v poglavju 9.
 
 ---
 
@@ -13,7 +15,7 @@
 
 ### 1.1 Namen
 
-Skladiščni delavec mora pri vsakem paketu vedeti, kaj z njim narediti. QScan prebere QR-kodo na paketu in pokaže številko paketa, datum, lokacijo in opravilo. Delavcu podatkov ni treba iskati ročno.
+Skladiščni delavec mora pri vsakem paketu vedeti, kaj z njim narediti. QScan prebere QR-kodo na paketu in pokaže številko paketa, datum, lokacijo in opravilo. Delavcu podatkov ni treba iskati ročno. V 2. fazi podatki pridejo s strežnika, ki shrani tudi, kdo je paket skeniral in katero opravilo je zaključil.
 
 ### 1.2 Uporabniki
 
@@ -21,27 +23,37 @@ Skladiščni delavec mora pri vsakem paketu vedeti, kaj z njim narediti. QScan p
 |---|---|
 | Skladiščnik | Prevzema in obdeluje pakete. Želi takoj vedeti, kaj mora s paketom narediti. |
 
+Vloge za vnos podatkov ni. Uporabnike, pakete in opravila v bazo vpiše skripta s testnimi podatki.
+
 ### 1.3 Obseg
 
-**Aplikacija omogoča:**
+**1. faza (narejeno):**
 
 - skeniranje QR-kode na paketu,
 - prikaz številke paketa, datuma, lokacije, opombe in opravila,
 - obvestilo ob neveljavni kodi in ponovni poskus.
 
-**Izven obsega** (1. faza):
+**2. faza:**
 
-- prijava zaposlenih in strežnik (2. faza),
-- zgodovina skeniranj (2. faza),
-- urnik opravil (3. faza),
-- shranjevanje podatkov na napravi.
+- prijava zaposlenih,
+- podatki o paketih, uporabnikih in skeniranjih na strežniku,
+- več zaporednih opravil na paket,
+- zgodovina lastnih skeniranj.
+
+**3. faza (neobvezno):**
+
+- seznam načrtovanih opravil z rokom.
+
+**Izven obsega:** glej [Won't](#wont-zavestno-izpuščeno).
 
 ### 1.4 Slovar pojmov
 
 | Pojem | Pomen v tej aplikaciji |
 |---|---|
 | Paket | Pošiljka v skladišču z enolično številko, npr. `PKG-000123`. |
-| Opravilo | Korak, ki ga mora skladiščnik narediti: pregled, premik ali odprema. |
+| Opravilo | Korak, ki ga mora skladiščnik narediti: pregled, premik ali odprema. V 2. fazi ima paket lahko več opravil, ki se opravijo po vrsti. |
+| Naslednje opravilo | Prvo še nezaključeno opravilo paketa. Samo to je mogoče zaključiti. |
+| Skeniranje | Zapis na strežniku: kdo je skeniral kateri paket in kdaj. |
 | Lokacija | Mesto v skladišču, npr. `A-03-2` ali `Rampa 2`. |
 | QScan koda | QR-koda, ki vsebuje JSON v obliki iz poglavja 6. |
 
@@ -115,6 +127,22 @@ Scenario: manjkajoča neobvezna polja
   And vrstic za datum, lokacijo in opombo ni
 ```
 
+**2. faza:** podatki pridejo s strežnika, iz kode se uporabi samo `id`. Scenarij »manjkajoča neobvezna polja« velja za podatke s strežnika.
+
+```gherkin
+Scenario: paket z več opravili
+  Given paket »PKG-000123« ima opravila 1. pregled, 2. premik na »A-03-2«, 3. odprema
+  And pregled je že zaključen
+  When skladiščnik skenira kodo paketa
+  Then vidi »Korak 2 od 3«, opravilo »Premik« in lokacijo »A-03-2«
+
+Scenario: vsa opravila so zaključena
+  Given paket nima odprtih opravil
+  When skladiščnik skenira kodo paketa
+  Then vidi številko paketa in »Vsa opravila so zaključena.«
+  And gumb se glasi »Skeniraj naslednjega«
+```
+
 ### US-03: Neveljavna koda
 
 **Kot** skladiščnik **želim** obvestilo, kadar koda ni QScan koda, **da** ne ukrepam na podlagi napačnih podatkov.
@@ -139,11 +167,21 @@ Scenario: premik brez lokacije
   Then se izpiše isto obvestilo
 ```
 
-### US-04: Naslednji paket
+**2. faza:** `"v":2` postane veljavna oblika (poglavje 6.1), zato scenarij »nepodprta verzija« velja za `"v":3`. Scenarij »premik brez lokacije« v aplikaciji odpade, ker lokacijo zagotavlja baza (poglavje 6.2).
+
+```gherkin
+Scenario: neznan paket
+  Given paketa »PKG-999999« ni v bazi
+  When skladiščnik skenira kodo z "id":"PKG-999999"
+  Then ostane na začetnem zaslonu
+  And izpiše se »Paketa PKG-999999 ni v sistemu. Preveri nalepko.«
+```
+
+### US-04: Zaključek opravila in naslednji paket
 
 **Kot** skladiščnik **želim** po opravljenem koraku takoj skenirati naslednji paket, **da** hitreje obdelam več paketov.
 
-**Prioriteta:** Should
+**Prioriteta:** Must
 
 ```gherkin
 Scenario: opravljeno
@@ -162,11 +200,142 @@ Scenario: nazaj brez potrditve
   Then se vrne na začetni zaslon
 ```
 
+**2. faza:** »Opravljeno« opravilo zaključi na strežniku. Scenarija »opravljeno« in »kamera še vidi opravljeni paket« veljata po zadnjem opravilu paketa.
+
+```gherkin
+Scenario: paket ima še opravila
+  Given skladiščnik je na zaslonu paketa pri koraku 2 od 3
+  When tapne »Opravljeno, naslednji korak«
+  Then strežnik shrani, kdo in kdaj je opravilo zaključil
+  And zaslon paketa pokaže »Korak 3 od 3«
+
+Scenario: opravilo je medtem zaključil nekdo drug
+  Given dva skladiščnika imata odprto isto opravilo
+  And prvi ga zaključi
+  When drugi tapne »Opravljeno«
+  Then se izpiše »To opravilo je že zaključil nekdo drug.«
+  And zaslon pokaže naslednje opravilo paketa
+
+Scenario: nazaj brez potrditve pusti opravilo odprto
+  Given skladiščnik je na zaslonu paketa
+  When tapne »Nazaj«
+  Then opravilo ostane odprto
+```
+
+### US-05: Prijava (2. faza)
+
+**Kot** skladiščnik **želim** se prijaviti s svojim uporabniškim imenom, **da** se moje delo zabeleži pod mojim imenom.
+
+**Prioriteta:** Must
+
+```gherkin
+Scenario: uspešna prijava
+  Given skladiščnik ni prijavljen
+  When vpiše pravilno uporabniško ime in geslo ter tapne »Prijava«
+  Then se odpre začetni zaslon z njegovim imenom
+
+Scenario: napačni podatki
+  When vpiše neobstoječe uporabniško ime ali napačno geslo
+  Then se v obeh primerih izpiše »Napačno uporabniško ime ali geslo.«
+
+Scenario: prijava ostane po zaprtju aplikacije
+  Given skladiščnik se je prijavil pred manj kot 12 urami
+  When aplikacijo zapre in znova odpre
+  Then se odpre začetni zaslon
+
+Scenario: prijava poteče
+  Given od prijave je minilo več kot 12 ur
+  When skladiščnik skenira paket
+  Then se odpre zaslon za prijavo z obvestilom »Prijava je potekla. Prijavi se znova.«
+
+Scenario: odjava
+  When skladiščnik tapne »Odjava«
+  Then se odpre zaslon za prijavo
+  And stari žeton na strežniku ne velja več
+```
+
+### US-06: Zgodovina skeniranj (2. faza)
+
+**Kot** skladiščnik **želim** videti svoja zadnja skeniranja, **da** lahko preverim, kaj sem že naredil.
+
+**Prioriteta:** Must
+
+```gherkin
+Scenario: seznam
+  Given skladiščnik je skeniral »PKG-000123« in zaključil premik na »A-03-2«
+  When odpre »Zgodovina«
+  Then je na vrhu »PKG-000123« z datumom in uro skeniranja ter »Premik, A-03-2«
+
+Scenario: skeniranje brez zaključenega opravila
+  Given skladiščnik je paket skeniral in tapnil »Nazaj«
+  When odpre »Zgodovina«
+  Then je pri skeniranju »Brez zaključenega opravila«
+
+Scenario: samo lastna skeniranja
+  Given tudi drugi zaposleni so skenirali pakete
+  When skladiščnik odpre »Zgodovina«
+  Then njihovih skeniranj ne vidi
+
+Scenario: prazen seznam
+  Given skladiščnik še ni skeniral nobenega paketa
+  When odpre »Zgodovina«
+  Then se izpiše »Ni še nobenega skeniranja.«
+```
+
+### US-07: Strežnik ni dosegljiv (2. faza)
+
+**Kot** skladiščnik **želim** vedeti, kadar se podatki niso naložili ali shranili, **da** ne mislim, da je opravilo zabeleženo.
+
+**Prioriteta:** Must
+
+```gherkin
+Scenario: skeniranje brez povezave
+  Given telefon nima povezave s strežnikom
+  When skladiščnik skenira veljavno kodo
+  Then ostane na začetnem zaslonu
+  And izpiše se »Strežnik ni dosegljiv. Preveri povezavo in poskusi znova.«
+
+Scenario: zaključek brez povezave
+  Given skladiščnik je na zaslonu paketa in povezava se prekine
+  When tapne »Opravljeno«
+  Then se izpiše isto obvestilo
+  And zaslon paketa ostane odprt, gumb »Opravljeno« pa deluje za ponovni poskus
+
+Scenario: odgovor strežnika se izgubi
+  Given strežnik je opravilo zaključil, odgovor pa ni prišel do telefona
+  When skladiščnik znova tapne »Opravljeno«
+  Then opravilo ostane zaključeno enkrat
+  And zaslon pokaže naslednje opravilo paketa
+```
+
+### US-08: Načrtovana opravila (3. faza)
+
+**Kot** skladiščnik **želim** seznam opravil, ki me čakajo, **da** vem, kaj moram narediti in do kdaj.
+
+**Prioriteta:** Could
+
+```gherkin
+Scenario: seznam
+  Given skladiščniku so dodeljena opravila z različnimi roki
+  When odpre »Opravila«
+  Then vidi svoja in nedodeljena opravila, ki so naslednja na vrsti, od najzgodnejšega roka naprej
+  And opravila brez roka so na koncu
+
+Scenario: zamujeno opravilo
+  Given rok opravila je potekel
+  When skladiščnik odpre »Opravila«
+  Then je ob roku izpisano »Zamuja«
+```
+
+Opravilo se zaključi samo s skeniranjem paketa, ne s seznama.
+
 ### Won't (zavestno izpuščeno)
 
-- Prijava in zgodovina skeniranj: zahtevata strežnik, ki pride v 2. fazi.
-- Urnik opravil: 3. faza.
-- Skeniranje iz slike v galeriji in svetilka: za 1. fazo zadošča kamera v živo.
+- Delo brez povezave (2. faza): podatki so na strežniku, brez njega aplikacija pokaže obvestilo. V 1. fazi aplikacija povezave ne potrebuje.
+- Zasloni za vnos uporabnikov, paketov in opravil: testne podatke vpiše skripta.
+- Registracija in menjava gesla: račune pripravi skripta.
+- Koledar in obvestila o rokih: v 3. fazi zadošča seznam.
+- Skeniranje iz slike v galeriji in svetilka: zadošča kamera v živo.
 
 ---
 
@@ -174,17 +343,30 @@ Scenario: nazaj brez potrditve
 
 | Oznaka | Kategorija | Zahteva | Kako preverimo |
 |---|---|---|---|
-| NFR-01 | Zmogljivost | Zaslon paketa se prikaže v manj kot 1 s po skeniranju na emulatorju z Androidom 15 (API 35). | Merjenje od zaprtja skenerja do prikaza zaslona. |
+| NFR-01 | Zmogljivost | Zaslon paketa se prikaže v manj kot 1 s po skeniranju na emulatorju z Androidom 15 (API 35). | Merjenje od zaprtja skenerja do prikaza zaslona. V 2. fazi s strežnikom v istem omrežju. |
 | NFR-02 | Dostopnost | Vse dotikalne površine so velike vsaj 48 × 48 dp, glavna gumba 56 dp. | Pregled v Layout Inspectorju. |
 | NFR-03 | Dostopnost | Kontrast besedila je vsaj 4,5 : 1 v svetli in temni temi. | Izračun za vse barvne pare teme (najnižji je 5,04 : 1). |
 | NFR-04 | Združljivost | Android 7.0 (API 24) ali novejši s kamero. | `minSdk = 24` v `app/build.gradle.kts`. |
 | NFR-05 | Varnost (MASVS-CODE) | Neveljavna vsebina kode nikoli ne odpre zaslona paketa. | `PackageParserTest`, testni kodi 04 in 05. |
 | NFR-06 | Varnost (MASVS-PLATFORM) | Od uporabnika zahteva samo dovoljenje `CAMERA`, in to šele ob prvem skeniranju. | Pregled `AndroidManifest.xml`, ročni test. |
-| NFR-07 | Zanesljivost | Skeniranje deluje brez povezave že ob prvem zagonu, ker je model vključen v aplikacijo. | Skeniranje v načinu letala; `QrDecodeTest`. |
+| NFR-07 | Zanesljivost | Branje kode deluje brez povezave že ob prvem zagonu, ker je model vključen v aplikacijo. V 2. fazi podatki o paketu zahtevajo povezavo s strežnikom. | Skeniranje v načinu letala; `QrDecodeTest`. |
+| NFR-08 | Varnost (MASVS-AUTH), 2. faza | Gesla so v bazi samo kot zgoščena vrednost `scrypt` z naključno soljo, žetoni samo kot SHA-256. | Test strežnika in pregled tabel `users` in `sessions`. |
+| NFR-09 | Varnost (MASVS-AUTH), 2. faza | Vse poti razen `POST /login` brez veljavnega žetona vrnejo 401. | Test strežnika za vsako pot. |
+| NFR-10 | Varnost (MASVS-CODE), 2. faza | Vrednosti iz zahtev gredo v SQL samo kot parametri. | Pregled kode; test z narekovajem v `id`. |
+| NFR-11 | Zanesljivost, 2. faza | Ponovljena ali sočasna zahteva opravila ne zaključi dvakrat. | Test strežnika z dvema sočasnima zahtevama. |
+| NFR-12 | Zanesljivost, 2. faza | Če strežnik ne odgovori v 5 s, aplikacija pokaže obvestilo. | Ročni test z ustavljenim strežnikom. |
 
 ### 3.1 Osebni podatki in dovoljenja
 
-Aplikacija sama ne zbira osebnih podatkov. Zahteva dovoljenje `CAMERA`; slike obdela ML Kit na napravi, aplikacija dobi samo besedilo kode in ga ne shrani. Knjižnica ML Kit v manifest doda dovoljenji `INTERNET` in `ACCESS_NETWORK_STATE` ter Googlu pošilja diagnostične podatke o uporabi (https://developers.google.com/ml-kit/terms).
+**1. faza:** aplikacija sama ne zbira osebnih podatkov. Zahteva dovoljenje `CAMERA`; slike obdela ML Kit na napravi, aplikacija dobi samo besedilo kode in ga ne shrani. Knjižnica ML Kit v manifest doda dovoljenji `INTERNET` in `ACCESS_NETWORK_STATE` ter Googlu pošilja diagnostične podatke o uporabi (https://developers.google.com/ml-kit/terms).
+
+**2. faza:** strežnik hrani ime, uporabniško ime in zgoščeno geslo zaposlenega ter čas in paket vsakega skeniranja. To so osebni podatki, zato:
+
+- zaposleni vidi samo svojo zgodovino,
+- za predstavitev so v bazi samo izmišljene osebe,
+- aplikacija na napravi hrani samo žeton, ime uporabnika in naslov strežnika; varnostno kopiranje je izklopljeno (`allowBackup="false"`).
+
+**Omejitev:** strežnik za predstavitev teče na prenosniku v lokalnem omrežju prek HTTP brez šifriranja, zato lahko geslo in žeton prebere, kdor prisluškuje omrežju. HTTP je dovoljen samo v različici debug. Za pravo uporabo bi bil potreben HTTPS.
 
 ---
 
@@ -202,13 +384,36 @@ flowchart LR
     P -->|Opravljeno| G
 ```
 
+**2. in 3. faza:**
+
+```mermaid
+flowchart LR
+    L[Prijava] -->|uspešna prijava| S[Začetni zaslon]
+    S -->|Odjava, potekla prijava| L
+    S -->|Skeniraj paket| G[Skener]
+    G -->|paket najden| P[Paket]
+    G -->|neveljavna koda, neznan paket, napaka| S
+    G -->|nazaj| S
+    P -->|Opravljeno, naslednji korak| P
+    P -->|Opravljeno, skeniraj naslednjega| G
+    P -->|Nazaj| S
+    S -->|Zgodovina| Z[Zgodovina]
+    Z -->|Nazaj| S
+    S -->|Opravila, 3. faza| O[Opravila]
+    O -->|Nazaj| S
+```
+
+Potekla prijava odpre zaslon Prijava z vsakega zaslona, ki kliče strežnik.
+
 ### 4.2 Zasloni
+
+Posnetki so iz 1. faze. Posnetke novih zaslonov dodava, ko bodo narejeni.
 
 #### Začetni zaslon
 
 ![Začetni zaslon z obvestilom o napaki](img/zacetni-zaslon.png)
 
-Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. **Pokriva:** US-01, US-03
+Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. V 2. fazi so zgoraj še ime uporabnika in gumba »Zgodovina« in »Odjava«, v 3. fazi gumb »Opravila«. **Pokriva:** US-01, US-03, US-05, US-07
 
 #### Skener
 
@@ -220,7 +425,19 @@ Slika s kamere v živo, okvir za kodo in gumb »Nazaj«. Ko v okvirju prepozna Q
 
 ![Zaslon paketa](img/paket.png)
 
-Od zgoraj navzdol: gumb »Nazaj«, številka paketa, opravilo z navodilom (npr. »Premik: premakni paket na navedeno lokacijo.«), lokacija, datum, opomba in spodaj gumb »Opravljeno, skeniraj naslednjega«. **Pokriva:** US-02, US-04
+Od zgoraj navzdol: gumb »Nazaj«, številka paketa, opravilo z navodilom (npr. »Premik: premakni paket na navedeno lokacijo.«), lokacija, datum, opomba in spodaj gumb »Opravljeno, skeniraj naslednjega«. V 2. fazi je nad opravilom »Korak 2 od 3«, gumb pa se glasi »Opravljeno, naslednji korak«, če ima paket še opravila. Obvestilo o napaki je nad gumbom. **Pokriva:** US-02, US-04, US-07
+
+#### Prijava (2. faza)
+
+Polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«. Naslov strežnika si aplikacija zapomni. Obvestilo o napaki je nad gumbom. **Pokriva:** US-05, US-07
+
+#### Zgodovina (2. faza)
+
+Zadnjih 50 lastnih skeniranj, najnovejše na vrhu: številka paketa, datum in ura, zaključena opravila. **Pokriva:** US-06, US-07
+
+#### Opravila (3. faza)
+
+Odprta opravila po roku: številka paketa, opravilo, lokacija, rok in oznaka »Zamuja«. **Pokriva:** US-08
 
 ---
 
@@ -232,20 +449,31 @@ Od zgoraj navzdol: gumb »Nazaj«, številka paketa, opravilo z navodilom (npr. 
 flowchart TB
     U([Skladiščnik]) -->|skenira paket| APP[QScan<br/>mobilna aplikacija]
     APP -->|slika s kamere| EXT[ML Kit Barcode Scanning<br/>vključen v aplikacijo]
+    APP -->|številka paketa, zaključek opravila| SRV[QScan strežnik<br/>2. faza]
 ```
 
 ### 5.2 Vsebniki (C4, raven 2)
 
-V 1. fazi QScan nima strežnika ali baze. Edina zunanja knjižnica za podatke je ML Kit Barcode Scanning, ki teče na napravi. Strežnik (Node.js, MariaDB) pride v 2. fazi.
+V 1. fazi QScan nima strežnika ali baze, vsi podatki so v QR-kodi. V 2. fazi doda strežnik in bazo:
 
 ```mermaid
 flowchart LR
     APP[QScan<br/>Kotlin, Compose, CameraX] -->|okvirji / rawValue| GS[ML Kit Barcode Scanning]
+    APP -->|JSON prek HTTP| API[Strežnik<br/>Node.js, Express]
+    API -->|SQL| DB[(MariaDB)]
 ```
+
+| Odločitev | Razlog |
+|---|---|
+| ML Kit namesto Microsoft QR Code Scan Kit iz prijave | Model je vključen v aplikacijo in bere kode na napravi brez povezave. |
+| Strežnik je v istem repozitoriju, v mapi `server/` | Sprememba vmesnika, aplikacije in specifikacije gre lahko v isti pull request. |
+| Strežnik za predstavitev teče na prenosniku | Brez gostovanja in stroškov. Telefon in prenosnik morata biti v istem omrežju. |
+| Naključni žeton v tabeli `sessions` | Odjava žeton takoj razveljavi. |
+| `targetSdk = 36`, `compileSdk` ostane 37 | Aplikacijam, ki ciljajo na Android 17 (API 37), sistem privzeto blokira lokalno omrežje (https://developer.android.com/privacy-and-security/local-network-permission). |
 
 ### 5.3 Plasti aplikacije
 
-Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `ScanScreen`, `ScannerScreen` in `PackageScreen`. Stanje (vsebina zadnje kode, pravkar opravljeni paket in napaka) je v `MainActivity` v `rememberSaveable`, zato preživi obračanje zaslona. Funkcija `parsePackage` iz vsebine kode naredi `PackageInfo`. Repozitorija in ViewModela v 1. fazi ni, ker ni podatkovnega vira; dodava ju v 2. fazi.
+Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `ScanScreen`, `ScannerScreen` in `PackageScreen`. Stanje (vsebina zadnje kode, pravkar opravljeni paket in napaka) je v `MainActivity` v `rememberSaveable`, zato preživi obračanje zaslona. Funkcija `parsePackage` iz vsebine kode naredi `PackageInfo`. Repozitorija in ViewModela v 1. fazi ni, ker ni podatkovnega vira.
 
 ```mermaid
 flowchart LR
@@ -254,17 +482,28 @@ flowchart LR
     UI --> GS[CameraX in ML Kit]
 ```
 
+**2. faza:** stanje se iz `MainActivity` preseli v `QScanViewModel`. `QScanRepository` kliče strežnik in hrani žeton ter naslov strežnika. Iz vsebine kode aplikacija prebere samo številko paketa.
+
+```mermaid
+flowchart LR
+    UI[Zasloni] --> VM[QScanViewModel]
+    VM --> R[QScanRepository]
+    R -->|HTTP| API[Strežnik]
+    R --> SP[SharedPreferences:<br/>žeton, ime, naslov strežnika]
+    UI --> GS[CameraX in ML Kit]
+```
+
 ---
 
 ## 6. Podatkovni model
 
-Aplikacija ničesar ne shranjuje. Edini podatek je vsebina QScan kode, JSON z enim objektom:
+### 6.1 Vsebina QScan kode
+
+Koda je JSON z enim objektom. V 1. fazi vsebuje vse podatke o paketu:
 
 ```json
 {"v":1,"id":"PKG-000123","date":"2026-11-26","task":"MOVE","loc":"A-03-2","note":"Krhko, ne zlagaj."}
 ```
-
-### Paket (vsebina kode)
 
 | Atribut | Tip | Obvezen | Opis |
 |---|---|---|---|
@@ -275,9 +514,86 @@ Aplikacija ničesar ne shranjuje. Edini podatek je vsebina QScan kode, JSON z en
 | `loc` | string | pri `MOVE` | lokacija v skladišču |
 | `note` | string | ne | dodatno navodilo |
 
-**Hramba:** samo v QR-kodi. Aplikacija drži vsebino zadnje kode v pomnilniku, dokler je odprt zaslon paketa ali skener za naslednji paket. V 2. fazi bo koda vsebovala samo `id`, podatki bodo na strežniku.
+**Hramba v 1. fazi:** samo v QR-kodi. Aplikacija drži vsebino zadnje kode v pomnilniku, dokler je odprt zaslon paketa ali skener za naslednji paket.
 
-Testne kode so v [`test-qr/`](test-qr/), njihova vsebina v [`payloads.json`](test-qr/payloads.json).
+**2. faza:** nova koda vsebuje samo verzijo in številko paketa:
+
+```json
+{"v":2,"id":"PKG-000123"}
+```
+
+| Atribut | Tip | Obvezen | Opis |
+|---|---|---|---|
+| `v` | število | da | `2`; aplikacija sprejme tudi `1` |
+| `id` | string | da | številka paketa, od 1 do 32 znakov |
+
+Stare nalepke z `"v":1` ostanejo uporabne, vendar aplikacija iz njih prebere samo `id`. Drugi podatki na nalepki se ne upoštevajo, ker velja zapis v bazi.
+
+Testne kode so v [`test-qr/`](test-qr/), njihova vsebina v [`payloads.json`](test-qr/payloads.json). V 2. fazi bodo kode 01–03 v obliki `"v":2`, koda 04 dobi `"v":3`, nova koda 06 pa bo stara nalepka z `"v":1`.
+
+### 6.2 Podatkovna baza (2. faza)
+
+```mermaid
+erDiagram
+    users ||--o{ sessions : ima
+    users ||--o{ scans : naredi
+    packages ||--o{ scans : "je skeniran"
+    packages ||--|{ tasks : ima
+    scans |o--o{ tasks : "zaključi"
+    users |o--o{ tasks : "je dodeljen"
+```
+
+**`users`**
+
+| Stolpec | Tip | Obvezen | Opis |
+|---|---|---|---|
+| `id` | INT, PK | da | samodejno |
+| `username` | VARCHAR(50), UNIQUE | da | uporabniško ime |
+| `name` | VARCHAR(100) | da | ime za prikaz |
+| `password_hash` | VARCHAR(255) | da | sol in `scrypt` |
+
+**`sessions`**
+
+| Stolpec | Tip | Obvezen | Opis |
+|---|---|---|---|
+| `token_hash` | CHAR(64), PK | da | SHA-256 žetona |
+| `user_id` | INT, FK → `users` | da | lastnik prijave |
+| `expires_at` | DATETIME | da | 12 ur po prijavi |
+
+**`packages`**
+
+| Stolpec | Tip | Obvezen | Opis |
+|---|---|---|---|
+| `id` | VARCHAR(32), PK | da | številka paketa, npr. `PKG-000123` |
+| `date` | DATE | ne | datum prejema |
+| `note` | VARCHAR(255) | ne | dodatno navodilo |
+
+**`tasks`**
+
+| Stolpec | Tip | Obvezen | Opis |
+|---|---|---|---|
+| `id` | INT, PK | da | samodejno |
+| `package_id` | VARCHAR(32), FK → `packages` | da | paket |
+| `step` | TINYINT | da | vrstni red od 1; enoličen znotraj paketa |
+| `type` | ENUM | da | `INSPECT`, `MOVE` ali `SHIP` |
+| `location` | VARCHAR(50) | pri `MOVE` | omejitev `CHECK` v bazi |
+| `due_at` | DATETIME | ne | rok (3. faza) |
+| `assigned_to` | INT, FK → `users` | ne | komu je dodeljeno (3. faza); prazno pomeni komurkoli |
+| `completed_at` | DATETIME | ne | čas zaključka; prazno pomeni odprto |
+| `completed_scan_id` | INT, FK → `scans` | ne | skeniranje, pri katerem je bilo zaključeno; pove tudi, kdo ga je zaključil |
+
+`completed_at` in `completed_scan_id` sta vedno oba prazna ali oba izpolnjena.
+
+**`scans`**
+
+| Stolpec | Tip | Obvezen | Opis |
+|---|---|---|---|
+| `id` | INT, PK | da | samodejno |
+| `package_id` | VARCHAR(32), FK → `packages` | da | skenirani paket |
+| `user_id` | INT, FK → `users` | da | kdo je skeniral |
+| `scanned_at` | DATETIME | da | čas skeniranja |
+
+Vsi časi v bazi in vmesniku so v UTC, aplikacija jih pokaže v času naprave.
 
 ---
 
@@ -306,17 +622,71 @@ controller.setImageAnalysisAnalyzer(executor,
 
 **Napake:** ob preklicu aplikacija ne pokaže ničesar. Če naprava nima uporabne kamere, branje spodleti ali kamera 5 s ne pošlje slike, izpiše »Skener ni na voljo. …«. Če uporabnik ne dovoli kamere, izpiše obvestilo o dovoljenju. V obeh primerih ponudi ponovni poskus.
 
-### API-ji naprave
+### 7.2 Strežnik QScan (2. faza)
+
+| | |
+|---|---|
+| **Namen** | prijava, podatki o paketih, zaključek opravil, zgodovina |
+| **Naslov** | `http://<naslov prenosnika>:3000`; v emulatorju `http://10.0.2.2:3000` |
+| **Oblika** | JSON, UTF-8; imena polj v camelCase, časi ISO 8601 v UTC |
+| **Avtentikacija** | `Authorization: Bearer <žeton>` na vseh poteh razen `POST /login` |
+| **Številka paketa v poti** | URL-kodirana, ker lahko vsebuje poljubne znake |
+
+| Pot | Telo zahteve | Uspeh | Napake |
+|---|---|---|---|
+| `POST /login` | `{"username","password"}` | 200 `{"token","name"}` | 401 `invalid_credentials` |
+| `POST /logout` | | 204 | |
+| `POST /packages/:id/scan` | | 200 skeniranje in paket; skeniranje se shrani | 404 `package_not_found` |
+| `POST /tasks/:id/complete` | `{"scanId"}` | 200 paket | 404 `task_not_found`, 409 `task_not_open` |
+| `GET /scans` | | 200 seznam zadnjih 50 lastnih skeniranj | |
+| `GET /tasks` (3. faza) | | 200 seznam opravil | |
+
+Skupne napake: 400 `bad_request` za manjkajoče ali napačne podatke, 401 `unauthorized` za manjkajoč ali potekel žeton, 500 `server_error`. Telo napake je `{"error":"<koda>"}`; besedilo za uporabnika določi aplikacija.
+
+**Paket**, odgovor na `POST /packages/PKG-000123/scan`:
+
+```json
+{
+  "scanId": 57,
+  "package": {
+    "id": "PKG-000123",
+    "date": "2026-11-26",
+    "note": "Krhko, ne zlagaj.",
+    "stepCount": 3,
+    "task": {"id": 12, "step": 2, "type": "MOVE", "location": "A-03-2"}
+  }
+}
+```
+
+`task` je naslednje opravilo ali `null`, če so vsa zaključena. `date`, `note` in `location` so lahko `null`.
+
+**Zaključek**, `POST /tasks/12/complete` z `{"scanId":57}`, vrne `{"package": …}` v isti obliki z naslednjim opravilom. Odgovor 409 poleg kode napake vsebuje tudi `package`, da aplikacija pokaže trenutno stanje. Pravila so v poglavju 8.5.
+
+**Zgodovina**, `GET /scans`, od najnovejšega:
+
+```json
+[{"id": 57, "packageId": "PKG-000123", "scannedAt": "2026-12-20T09:15:00Z",
+  "completed": [{"step": 2, "type": "MOVE", "location": "A-03-2"}]}]
+```
+
+**Opravila**, `GET /tasks`:
+
+```json
+[{"id": 13, "packageId": "PKG-000123", "step": 3, "type": "SHIP", "location": "Rampa 2", "dueAt": "2026-12-21T12:00:00Z"}]
+```
+
+### 7.3 API-ji naprave
 
 | API | Dovoljenje | Za kaj |
 |---|---|---|
 | kamera (CameraX) | `CAMERA` | skeniranje QR-kode |
+| omrežje (2. faza) | `INTERNET` | klici strežnika |
 
 ---
 
 ## 8. Dinamika
 
-### 8.1 Skeniranje paketa
+### 8.1 Skeniranje paketa (1. faza)
 
 ```mermaid
 sequenceDiagram
@@ -341,9 +711,38 @@ sequenceDiagram
     end
 ```
 
-### 8.2 Drugi potek
+### 8.2 Skeniranje in zaključek opravila (2. faza)
 
-Ni ga. Aplikacija v 1. fazi nima oddaljenih podatkov, zato zadošča en sekvenčni diagram.
+```mermaid
+sequenceDiagram
+    actor D as Skladiščnik
+    participant A as QScan
+    participant S as Strežnik
+    participant B as MariaDB
+    D->>A: skenira kodo
+    A->>A: prebere id iz kode
+    A->>S: POST /packages/PKG-000123/scan
+    S->>B: poišče paket, shrani skeniranje
+    alt paket obstaja
+        S-->>A: 200 scanId, paket z naslednjim opravilom
+        A-->>D: zaslon Paket, »Korak 2 od 3«
+        D->>A: Opravljeno
+        A->>S: POST /tasks/12/complete {scanId}
+        S->>B: zaključi opravilo
+        alt opravilo je bilo odprto
+            S-->>A: 200 paket
+            A-->>D: naslednji korak ali skener
+        else zaključil ga je nekdo drug
+            S-->>A: 409 paket
+            A-->>D: »To opravilo je že zaključil nekdo drug.«
+        end
+    else paketa ni
+        S-->>A: 404
+        A-->>D: »Paketa PKG-000123 ni v sistemu. …«
+    else ni odgovora v 5 s
+        A-->>D: »Strežnik ni dosegljiv. …«
+    end
+```
 
 ### 8.3 Stanja: zaslon aplikacije
 
@@ -359,7 +758,32 @@ stateDiagram-v2
     Paket --> Skeniranje : Opravljeno
 ```
 
+**2. faza:**
+
+```mermaid
+stateDiagram-v2
+    [*] --> Prijava
+    Prijava --> Pripravljen : uspešna prijava
+    Pripravljen --> Prijava : Odjava
+    Pripravljen --> Skeniranje : Skeniraj paket
+    Skeniranje --> Nalaganje : veljavna koda
+    Skeniranje --> Napaka : neveljavna koda ali napaka kamere
+    Skeniranje --> Pripravljen : preklic
+    Nalaganje --> Paket : paket najden
+    Nalaganje --> Napaka : neznan paket ali ni povezave
+    Nalaganje --> Prijava : potekla prijava
+    Napaka --> Skeniranje : Poskusi znova
+    Paket --> Paket : Opravljeno, paket ima še opravila
+    Paket --> Skeniranje : Opravljeno, zadnje opravilo
+    Paket --> Prijava : potekla prijava
+    Paket --> Pripravljen : Nazaj
+```
+
+Če je veljaven žeton shranjen od prej, aplikacija začne v stanju Pripravljen.
+
 ### 8.4 Algoritem: preverjanje vsebine kode
+
+**1. faza:**
 
 - **Vhod:** besedilo kode (`String`)
 - **Izhod:** `PackageInfo` ali `null`
@@ -367,16 +791,54 @@ stateDiagram-v2
 - **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 2`, `id` samo s presledki, neznan `task`, `MOVE` brez `loc`, datum `26.11.2026` ali `2026-13-45` → `null`.
 - **Primer:** `{"v":1,"id":"PKG-1","task":"inspect"}` → `PackageInfo(id = "PKG-1", task = INSPECT)`, datum, lokacija in opomba so `null`.
 
+**2. faza:**
+
+- **Vhod:** besedilo kode (`String`)
+- **Izhod:** številka paketa ali `null`
+- **Pravilo:** besedilo mora biti JSON objekt z `v` enakim `1` ali `2` in `id`, ki ima po odstranitvi presledkov na robovih od 1 do 32 znakov. Druga polja se ne preverjajo.
+- **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 3`, `id` samo s presledki ali daljši od 32 znakov → `null`.
+- **Primer:** `{"v":2,"id":"PKG-1"}` in `{"v":1,"id":"PKG-1","task":"inspect"}` → `PKG-1`.
+
+### 8.5 Algoritem: zaključek opravila (2. faza)
+
+- **Vhod:** `id` opravila, `scanId`, prijavljeni uporabnik
+- **Izhod:** 200 in paket ali napaka
+- **Pravilo:** strežnik v eni transakciji zaklene vrstico paketa in nato po vrsti preveri:
+  1. Opravilo obstaja, sicer 404 `task_not_found`.
+  2. Skeniranje `scanId` obstaja, je od prijavljenega uporabnika in za isti paket, sicer 400 `bad_request`.
+  3. Opravilo je že zaključeno s tem `scanId`: ničesar ne spremeni in vrne 200. To je ponovljena zahteva.
+  4. Opravilo je naslednje opravilo paketa, sicer 409 `task_not_open`.
+  5. Zapiše `completed_at` in `completed_scan_id` ter vrne 200.
+- **Dodelitev:** `assigned_to` vpliva samo na seznam opravil. Opravilo lahko zaključi vsak prijavljeni zaposleni, ki je paket skeniral.
+- **Robni primeri:** dve sočasni zahtevi različnih uporabnikov → prva dobi 200, druga 409; preskok koraka → 409; `scanId` drugega uporabnika → 400.
+
 ---
 
 ## 9. Sledljivost
 
 | Zgodba | Prioriteta | Zasloni | Preverjanje | Stanje |
 |---|---|---|---|---|
-| US-01 | Must | Začetni, Skener | `QrDecodeTest` (kode 01–05), `PackageParserTest` (izbira kode), ročni test na emulatorju | v delu: preverjeno na emulatorju, na telefonu ne |
-| US-02 | Must | Paket | `PackageParserTest`, emulator s kodo 02 | v delu: preverjeno na emulatorju, na telefonu ne |
-| US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, emulator s kodo 05 | v delu: preverjeno na emulatorju, na telefonu ne |
-| US-04 | Should | Paket, Skener | `PackageParserTest` (izbira kode), emulator | v delu: preverjeno na emulatorju, na telefonu ne |
+| US-01 | Must | Začetni, Skener | `QrDecodeTest` (kode 01–05), `PackageParserTest` (izbira kode), ročni test na emulatorju | 1. faza narejena: preverjeno na emulatorju, na telefonu ne |
+| US-02 | Must | Paket | `PackageParserTest`, emulator s kodo 02; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
+| US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, emulator s kodo 05; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
+| US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), emulator; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
+| US-05 | Must | Prijava, Začetni | test strežnika, ročni test | načrtovano, 2. faza |
+| US-06 | Must | Zgodovina | test strežnika, ročni test | načrtovano, 2. faza |
+| US-07 | Must | Prijava, Začetni, Paket, Zgodovina | ročni test z ustavljenim strežnikom | načrtovano, 2. faza |
+| US-08 | Could | Opravila | test strežnika, ročni test | načrtovano, 3. faza |
+
+### 9.1 Vrstni red izvedbe
+
+| Korak | Del | Vsebina | Zgodbe |
+|---|---|---|---|
+| 1 | Dokumentacija | ta različica specifikacije | |
+| 2 | Strežnik | tabele, skripta s testnimi podatki, prijava | US-05 |
+| 3 | Aplikacija | zaslon za prijavo, povezava s strežnikom | US-05, US-07 |
+| 4 | Strežnik | skeniranje, zaključek opravila, zgodovina | US-02, US-03, US-04, US-06 |
+| 5 | Aplikacija | paket s strežnika, več korakov, nova oblika kode in testne kode | US-02, US-03, US-04, US-07 |
+| 6 | Aplikacija | zgodovina | US-06 |
+| 7 | Oboje | seznam opravil, če ostane čas | US-08 |
+| 8 | Oboje | preverjanje na telefonu, posnetki zaslonov, končna specifikacija | vse |
 
 ---
 
@@ -388,3 +850,4 @@ stateDiagram-v2
 | 0.2 | 27. 11. 2026 | Prilagoditev predlogi: slovar, scenariji po zgodbah, NFR s preverjanjem, posnetek zaslona, algoritem |
 | 0.3 | 7. 12. 2026 | Google Code Scanner zamenjan z ML Kit Barcode Scanning (bundled) in CameraX; preverjanje datuma; posnetki zaslonov |
 | 0.4 | 12. 12. 2026 | `MOVE` zahteva lokacijo; skener upošteva samo kodo v okvirju, preskoči pravkar opravljeni paket in javi odpoved kamere. Spremembe skenerja so preverjene na emulatorju (API 37), na telefonu še ne. |
+| 0.5 | 13. 12. 2026 | Načrt 2. in 3. faze: prijava, strežnik, baza, več opravil na paket, zgodovina, seznam opravil, nova oblika kode; US-04 je po novem Must; razlog za ML Kit namesto knjižnice iz prijave |
