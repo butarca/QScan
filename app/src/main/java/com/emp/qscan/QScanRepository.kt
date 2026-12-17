@@ -10,7 +10,14 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.URLEncoder
 import kotlin.concurrent.thread
+
+/** A package opened by scan [id], which the server needs to complete its tasks. */
+data class Scan(val id: Int, val pkg: PackageInfo)
+
+/** [scan] is what to show now, or null to leave the screen as it is. [error] is the string resource of a message. */
+data class Answer(val scan: Scan?, val error: Int?)
 
 /** Talks to the QScan server and remembers the login. The API is described in docs/SPECIFIKACIJA.md, 7.2. */
 class QScanRepository(private val prefs: SharedPreferences) {
@@ -41,6 +48,23 @@ class QScanRepository(private val prefs: SharedPreferences) {
         }
     }
 
+    suspend fun scan(packageId: String): Answer =
+        ask("/packages/${URLEncoder.encode(packageId, "UTF-8").replace("+", "%20")}/scan")
+
+    /** Safe to repeat when the answer got lost: the server completes a task only once. */
+    suspend fun complete(scanId: Int, taskId: Int): Answer =
+        ask("/tasks/$taskId/complete", JSONObject().put("scanId", scanId), scanId)
+
+    private suspend fun ask(path: String, body: JSONObject? = null, scanId: Int? = null): Answer = try {
+        val answer = readAnswer(post(server + path, body, prefs.getString("token", null)).body, scanId)
+        if (answer.error == R.string.error_expired) prefs.edit { remove("token").remove("name") }
+        answer
+    } catch (_: IOException) {
+        Answer(null, R.string.error_unreachable)
+    } catch (_: JSONException) {
+        Answer(null, R.string.error_server)
+    }
+
     /** Always logs out on the phone. If the server cannot be told, the token expires there by itself. */
     suspend fun logout() {
         val token = prefs.getString("token", null)
@@ -60,6 +84,19 @@ fun serverUrl(input: String): String? {
     val number = if (port.isEmpty()) 3000 else port.toInt()
     if (number !in 1..65535) return null
     return "${scheme.lowercase().ifEmpty { "http://" }}$host:$number"
+}
+
+/** Reads the answer to a scan, or to a task completed under [scanId]. Throws [JSONException] when it is not from a QScan server. */
+fun readAnswer(body: String, scanId: Int? = null): Answer {
+    val json = JSONObject(body)
+    fun scan() = Scan(scanId ?: json.getInt("scanId"), readPackage(json.getJSONObject("package")))
+    return when (json.optString("error")) {
+        "" -> Answer(scan(), null)
+        "task_not_open" -> Answer(scan(), R.string.error_task_taken)
+        "package_not_found" -> Answer(null, R.string.error_unknown_package)
+        "unauthorized" -> Answer(null, R.string.error_expired)
+        else -> Answer(null, R.string.error_server)
+    }
 }
 
 class Response(val status: Int, val body: String)

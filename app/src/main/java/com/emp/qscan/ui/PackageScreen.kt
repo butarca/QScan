@@ -22,17 +22,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.emp.qscan.PackageInfo
 import com.emp.qscan.R
 import com.emp.qscan.Task
+import com.emp.qscan.TaskType
 import com.emp.qscan.ui.theme.CodeStyle
 import com.emp.qscan.ui.theme.QScanTheme
 
 @Composable
-fun PackageScreen(info: PackageInfo, onBack: () -> Unit, onDone: () -> Unit) {
+fun PackageScreen(info: PackageInfo, error: String?, saving: Boolean, onBack: () -> Unit, onDone: () -> Unit) {
     BackHandler(onBack = onBack)
     Column(
         Modifier
@@ -48,28 +52,51 @@ fun PackageScreen(info: PackageInfo, onBack: () -> Unit, onDone: () -> Unit) {
             Label(R.string.package_eyebrow)
             Text(info.id, style = CodeStyle.copy(fontSize = MaterialTheme.typography.headlineMedium.fontSize))
             Divider()
-            Label(R.string.package_task)
-            Text(
-                stringResource(info.task.label),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(info.task.hint), style = MaterialTheme.typography.bodyLarge)
+            // Read aloud when the next step replaces the completed one.
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                if (info.task == null) {
+                    Text(stringResource(R.string.package_all_done), style = MaterialTheme.typography.headlineSmall)
+                } else {
+                    Label(R.string.package_step, info.task.step, info.stepCount)
+                    Text(
+                        stringResource(info.task.type.label),
+                        style = MaterialTheme.typography.displaySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(info.task.type.hint), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
             Divider()
-            info.location?.let { Field(R.string.package_location, it, CodeStyle) }
+            info.task?.location?.let { Field(R.string.package_location, it, CodeStyle) }
             info.date?.let { Field(R.string.package_date, formatDate(it)) }
             info.note?.let { Field(R.string.package_note, it) }
         }
-        Button(onClick = onDone, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 56.dp)) {
-            Text(stringResource(R.string.package_done), style = MaterialTheme.typography.titleMedium)
+        if (error != null) ErrorMessage(error)
+        Button(
+            onClick = onDone,
+            enabled = !saving,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 56.dp),
+        ) {
+            Text(
+                stringResource(
+                    when {
+                        saving -> R.string.package_saving
+                        info.task == null -> R.string.package_next
+                        info.task.step < info.stepCount -> R.string.package_done_step
+                        else -> R.string.package_done
+                    },
+                ),
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
     }
 }
 
 @Composable
-private fun Label(res: Int) = Text(
-    stringResource(res).uppercase(),
+private fun Label(res: Int, vararg args: Any) = Text(
+    stringResource(res, *args).uppercase(),
     style = MaterialTheme.typography.labelMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = Modifier.padding(bottom = 6.dp),
@@ -86,11 +113,16 @@ private fun Field(label: Int, value: String, style: TextStyle = MaterialTheme.ty
     }
 }
 
-/** 2026-11-26 → 26. 11. 2026 (Slovenian convention). Input is already ISO-validated by the parser. */
+/** 2026-11-26 → 26. 11. 2026 (Slovenian convention). Input is already ISO-validated by readPackage. */
 private fun formatDate(iso: String): String = iso.split("-").let { (y, m, d) -> "${d.toInt()}. ${m.toInt()}. $y" }
 
 @Preview(showSystemUi = true)
 @Composable
 private fun PackagePreview() = QScanTheme {
-    Surface { PackageScreen(PackageInfo("PKG-000123", "2026-11-26", Task.MOVE, "A-03-2", "Krhko, ne zlagaj."), {}, {}) }
+    Surface {
+        PackageScreen(
+            PackageInfo("PKG-000123", "2026-11-26", "Krhko, ne zlagaj.", 3, Task(4, 2, TaskType.MOVE, "A-03-2")),
+            null, false, {}, {},
+        )
+    }
 }

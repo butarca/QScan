@@ -18,18 +18,19 @@ class QrDecodeTest {
     fun readsTestCodes() {
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         val expected = mapOf(
-            "01-pregled.png" to Task.INSPECT,
-            "02-premik.png" to Task.MOVE,
-            "03-odprema.png" to Task.SHIP,
+            "01-pregled.png" to "PKG-000121",
+            "02-premik.png" to "PKG-000123",
+            "03-odprema.png" to "PKG-000130",
             "04-napacna-verzija.png" to null,
             "05-ni-qscan.png" to null,
+            "06-stara-nalepka.png" to "PKG-000121",
         )
         qrScanner().use { scanner ->
-            expected.forEach { (file, task) ->
+            expected.forEach { (file, id) ->
                 val bitmap = assets.open(file).use(BitmapFactory::decodeStream)
                 val codes = Tasks.await(scanner.process(InputImage.fromBitmap(bitmap, 0)), 30, TimeUnit.SECONDS)
                 assertEquals(file, 1, codes.size)
-                assertEquals(file, task, codes[0].rawValue?.let(::parsePackage)?.task)
+                assertEquals(file, id, codes[0].rawValue?.let(::packageId))
             }
         }
     }

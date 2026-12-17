@@ -68,7 +68,7 @@ fun LoginScreen(
             hint = R.string.login_server_hint, imeAction = ImeAction.Done, onDone = submit,
         )
         Spacer(Modifier.height(8.dp))
-        if (error != null) ErrorMessage(error)
+        if (error != null) ErrorMessage(stringResource(error))
         Button(
             onClick = submit,
             enabled = ready,

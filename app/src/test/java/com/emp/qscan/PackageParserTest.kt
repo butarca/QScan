@@ -1,44 +1,57 @@
 package com.emp.qscan
 
+import org.json.JSONException
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class PackageParserTest {
     @Test
-    fun validPayload() {
-        val p = parsePackage("""{"v":1,"id":"PKG-000123","date":"2026-11-26","task":"MOVE","loc":"A-03-2","note":"Krhko"}""")
-        assertEquals(PackageInfo("PKG-000123", "2026-11-26", Task.MOVE, "A-03-2", "Krhko"), p)
-    }
-
-    @Test
-    fun optionalFieldsMissing() {
-        val p = parsePackage("""{"v":1,"id":"PKG-1","task":"inspect"}""")
-        assertEquals(PackageInfo("PKG-1", null, Task.INSPECT, null, null), p)
-    }
-
-    @Test
-    fun rejectsInvalid() {
+    fun readsThePackageNumberFromNewAndOldLabels() {
+        mapOf(
+            """{"v":2,"id":"PKG-1"}""" to "PKG-1",
+            """{"v":1,"id":" PKG-1 ","task":"MOVE","date":"26.11.2026"}""" to "PKG-1",
+            """{"v":2,"id":"${"x".repeat(32)}"}""" to "x".repeat(32),
+        ).forEach { (raw, id) -> assertEquals(raw, id, packageId(raw)) }
         listOf(
             "",
             "hello world",
             "[1,2]",
-            """{"v":2,"id":"PKG-1","task":"SHIP"}""",
-            """{"id":"PKG-1","task":"SHIP"}""",
-            """{"v":1,"task":"SHIP"}""",
-            """{"v":1,"id":"  ","task":"SHIP"}""",
-            """{"v":1,"id":"PKG-1","task":"DANCE"}""",
-            """{"v":1,"id":"PKG-1","task":"SHIP","date":"26.11.2026"}""",
-            """{"v":1,"id":"PKG-1","task":"SHIP","date":"2026-13-45"}""",
-            """{"v":1,"id":"PKG-1","task":"SHIP","date":"2026-00-10"}""",
-            """{"v":1,"id":"PKG-1","task":"MOVE"}""",
-            """{"v":1,"id":"PKG-1","task":"MOVE","loc":" "}""",
-        ).forEach { assertNull(it, parsePackage(it)) }
+            """{"v":3,"id":"PKG-1"}""",
+            """{"id":"PKG-1"}""",
+            """{"v":2}""",
+            """{"v":2,"id":null}""",
+            """{"v":2,"id":"  "}""",
+            """{"v":2,"id":"${"x".repeat(33)}"}""",
+        ).forEach { assertNull(it, packageId(it)) }
+    }
+
+    @Test
+    fun readsAPackageFromTheServer() {
+        assertEquals(
+            PackageInfo("PKG-1", "2026-11-26", "Krhko", 3, Task(12, 2, TaskType.MOVE, "A-03-2")),
+            readPackage(JSONObject("""{"id":"PKG-1","date":"2026-11-26","note":"Krhko","stepCount":3,"task":{"id":12,"step":2,"type":"MOVE","location":"A-03-2"}}""")),
+        )
+        assertEquals(
+            PackageInfo("PKG-1", null, null, 1, Task(12, 1, TaskType.SHIP, null)),
+            readPackage(JSONObject("""{"id":"PKG-1","date":null,"note":null,"stepCount":1,"task":{"id":12,"step":1,"type":"SHIP","location":null}}""")),
+        )
+        assertEquals(
+            PackageInfo("PKG-1", null, null, 2, null),
+            readPackage(JSONObject("""{"id":"PKG-1","date":null,"note":null,"stepCount":2,"task":null}""")),
+        )
+        listOf(
+            """{}""",
+            """{"id":"PKG-1","stepCount":1,"date":"26.11.2026","task":null}""",
+            """{"id":"PKG-1","stepCount":1,"task":{"id":1,"step":1,"type":"DANCE"}}""",
+        ).forEach { assertThrows(it, JSONException::class.java) { readPackage(JSONObject(it)) } }
     }
 
     @Test
     fun picksTheCodeBeingAimedAt() {
-        val a = """{"v":1,"id":"PKG-A","task":"SHIP"}"""
+        val a = """{"v":2,"id":"PKG-A"}"""
         val b = """{"v":1,"id":"PKG-B","task":"SHIP"}"""
         val courier = "https://example.com"
         fun pick(vararg codes: SeenCode, finished: String? = null) = pickCode(codes.toList(), 100f, finished)

@@ -13,10 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -39,7 +35,7 @@ class MainActivity : ComponentActivity() {
                     if (userName == null) {
                         LoginScreen(model.server, model.loginError, model.loggingIn, model::login)
                     } else {
-                        QScanApp(userName, model::logout)
+                        QScanApp(userName, model)
                     }
                 }
             }
@@ -48,45 +44,31 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun QScanApp(userName: String, onLogout: () -> Unit) {
-    // Raw payload survives rotation; parsing is cheap so it is redone on read.
-    var payload by rememberSaveable { mutableStateOf<String?>(null) }
-    var error by rememberSaveable { mutableStateOf<Int?>(null) }
-    var scanning by rememberSaveable { mutableStateOf(false) }
-    // The package just completed, so the scanner does not reopen it while the phone still points at it.
-    var finished by rememberSaveable { mutableStateOf<String?>(null) }
-    val info = payload?.let(::parsePackage)
+private fun QScanApp(userName: String, model: QScanViewModel) {
     val context = LocalContext.current
-
     // Answers immediately, without a dialog, when the permission is already granted.
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) scanning = true else error = R.string.error_permission
+        if (granted) model.openScanner() else model.closeScanner(R.string.error_permission)
     }
 
-    fun scan(justFinished: String? = null) {
-        finished = justFinished
-        error = null
-        camera.launch(Manifest.permission.CAMERA)
-    }
-
+    val scan = model.scan
     when {
         // A one-time permission can expire in the background; Android then restores this screen without it.
-        scanning && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ->
-            LaunchedEffect(Unit) { scanning = false; error = R.string.error_permission }
-        scanning -> ScannerScreen(
-            finished = finished,
-            onResult = { raw ->
-                scanning = false
-                if (parsePackage(raw) != null) payload = raw else error = R.string.error_invalid
-            },
-            onError = { scanning = false; error = R.string.error_scanner },
-            onCancel = { scanning = false },
+        model.scanning && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ->
+            LaunchedEffect(Unit) { model.closeScanner(R.string.error_permission) }
+        model.scanning -> ScannerScreen(
+            finished = model.finished,
+            onResult = model::onCode,
+            onError = { model.closeScanner(R.string.error_scanner) },
+            onCancel = { model.closeScanner() },
         )
-        info == null -> ScanScreen(userName, error, onScan = { scan() }, onLogout = onLogout)
-        else -> PackageScreen(
-            info,
-            onBack = { payload = null },
-            onDone = { scan(justFinished = payload); payload = null },
+        scan == null -> ScanScreen(
+            userName,
+            model.error,
+            model.busy,
+            onScan = { camera.launch(Manifest.permission.CAMERA) },
+            onLogout = model::logout,
         )
+        else -> PackageScreen(scan.pkg, model.error, model.busy, onBack = model::closePackage, onDone = model::done)
     }
 }

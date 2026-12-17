@@ -5,37 +5,54 @@ import org.json.JSONException
 import org.json.JSONObject
 import kotlin.math.abs
 
-enum class Task(@param:StringRes val label: Int, @param:StringRes val hint: Int) {
+enum class TaskType(@param:StringRes val label: Int, @param:StringRes val hint: Int) {
     INSPECT(R.string.task_inspect, R.string.task_inspect_hint),
     MOVE(R.string.task_move, R.string.task_move_hint),
     SHIP(R.string.task_ship, R.string.task_ship_hint),
 }
 
+data class Task(val id: Int, val step: Int, val type: TaskType, val location: String?)
+
+/** [task] is the next open task, or null when all are completed. */
 data class PackageInfo(
     val id: String,
     val date: String?,
-    val task: Task,
-    val location: String?,
     val note: String?,
+    val stepCount: Int,
+    val task: Task?,
 )
 
 private val ISO_DATE = Regex("""\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])""")
 
-/** Phase 1 QR payload: {"v":1,"id":"…","task":"INSPECT|MOVE|SHIP","date":"YYYY-MM-DD","loc":"…","note":"…"}. Returns null when unusable. */
-fun parsePackage(raw: String): PackageInfo? {
+/** Reads a package from a server answer. Throws [JSONException] when it is not what docs/SPECIFIKACIJA.md, 7.2 promises. */
+fun readPackage(json: JSONObject) = PackageInfo(
+    id = json.getString("id"),
+    date = json.text("date")?.also { if (!ISO_DATE.matches(it)) throw JSONException("date: $it") },
+    note = json.text("note"),
+    stepCount = json.getInt("stepCount"),
+    task = if (json.isNull("task")) null else json.getJSONObject("task").let { task ->
+        val type = task.getString("type")
+        Task(
+            task.getInt("id"),
+            task.getInt("step"),
+            TaskType.entries.firstOrNull { it.name == type } ?: throw JSONException("type: $type"),
+            task.text("location"),
+        )
+    },
+)
+
+/**
+ * Package number from a QR code: {"v":2,"id":"…"}, or null when it is not a QScan code.
+ * Labels with "v":1 also hold package data, which is ignored because the server has the current one.
+ */
+fun packageId(raw: String): String? {
     val json = try {
         JSONObject(raw.trim())
     } catch (_: JSONException) {
         return null
     }
-    if (json.optInt("v") != 1) return null
-    val id = json.text("id") ?: return null
-    val task = Task.entries.firstOrNull { it.name.equals(json.optString("task"), ignoreCase = true) } ?: return null
-    val date = json.text("date")?.also { if (!ISO_DATE.matches(it)) return null }
-    val location = json.text("loc")
-    // "Move it to the given location" is useless without one.
-    if (task == Task.MOVE && location == null) return null
-    return PackageInfo(id, date, task, location, json.text("note"))
+    if (json.optInt("v") !in 1..2) return null
+    return json.text("id")?.takeIf { it.length <= 32 }
 }
 
 private fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).trim().ifEmpty { null }
@@ -52,7 +69,7 @@ fun pickCode(codes: List<SeenCode>, side: Float, finished: String?): String? {
         .filter { abs(it.dx) <= side / 2 && abs(it.dy) <= side / 2 }
         .sortedBy { it.dx * it.dx + it.dy * it.dy }
         .map { it.raw }
-    return aimed.firstOrNull { it != finished && parsePackage(it) != null }
+    return aimed.firstOrNull { it != finished && packageId(it) != null }
         ?: aimed.firstOrNull { it == finished }
         ?: aimed.firstOrNull()
 }

@@ -1,6 +1,7 @@
 package com.emp.qscan
 
 import kotlinx.coroutines.runBlocking
+import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,6 +24,21 @@ class QScanRepositoryTest {
         ).forEach { (input, url) -> assertEquals(input, url, serverUrl(input)) }
         listOf("", "192.168.1,20", "192.168.1.20:99999", "192.168.1.20:0", "ftp://laptop", "laptop/login", "moj prenosnik")
             .forEach { assertNull(it, serverUrl(it)) }
+    }
+
+    @Test
+    fun readsServerAnswers() {
+        val pkg = """"package":{"id":"PKG-1","stepCount":1,"task":null}"""
+        val info = PackageInfo("PKG-1", null, null, 1, null)
+        assertEquals(Answer(Scan(57, info), null), readAnswer("""{"scanId":57,$pkg}"""))
+        assertEquals(Answer(Scan(57, info), null), readAnswer("{$pkg}", scanId = 57))
+        assertEquals(Answer(Scan(57, info), R.string.error_task_taken), readAnswer("""{"error":"task_not_open",$pkg}""", scanId = 57))
+        mapOf(
+            "package_not_found" to R.string.error_unknown_package,
+            "unauthorized" to R.string.error_expired,
+            "server_error" to R.string.error_server,
+        ).forEach { (code, message) -> assertEquals(code, Answer(null, message), readAnswer("""{"error":"$code"}""")) }
+        listOf("", "<html>", "{}", "{$pkg}").forEach { assertThrows(it, JSONException::class.java) { readAnswer(it) } }
     }
 
     @Test

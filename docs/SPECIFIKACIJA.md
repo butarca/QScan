@@ -5,9 +5,9 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
-| **Različica dokumenta** | 0.8, 13. 12. 2026 |
+| **Različica dokumenta** | 0.9, 17. 12. 2026 |
 
-> **Stanje:** 1. faza je narejena. Od 2. faze so narejeni prijava in odjava v aplikaciji in na strežniku ter strežniške poti za skeniranje, zaključek opravila in zgodovino. Aplikacija teh poti še ne uporablja: podatki o paketu so še vedno iz QR-kode, obvestilo o potekli prijavi pride s povezavo skeniranja s strežnikom. Stanje po zgodbah je v poglavju 9.
+> **Stanje:** 1. faza je narejena. Od 2. faze manjka samo še zaslon za zgodovino; strežnik jo že vrača. Deli z oznako **3. faza** opisujejo načrt in še niso narejeni. Delov z oznako **1. faza**, ki jih je 2. faza zamenjala, aplikacija ne uporablja več. Stanje po zgodbah je v poglavju 9.
 
 ---
 
@@ -175,6 +175,11 @@ Scenario: neznan paket
   When skladiščnik skenira kodo z "id":"PKG-999999"
   Then ostane na začetnem zaslonu
   And izpiše se »Paketa PKG-999999 ni v sistemu. Preveri nalepko.«
+
+Scenario: stara nalepka
+  Given nalepka ima kodo z "v":1 in podatke o paketu
+  When skladiščnik skenira kodo
+  Then vidi podatke s strežnika, ne tistih z nalepke
 ```
 
 ### US-04: Zaključek opravila in naslednji paket
@@ -422,13 +427,13 @@ Potekla prijava odpre zaslon Prijava z vsakega zaslona, ki kliče strežnik.
 
 ### 4.2 Zasloni
 
-Posnetki so iz 1. faze, razen zaslona Prijava. Posnetke drugih novih zaslonov dodava, ko bodo narejeni.
+Posnetka zaslonov Zgodovina in Opravila dodava, ko bosta narejena.
 
 #### Začetni zaslon
 
 ![Začetni zaslon z obvestilom o napaki](img/zacetni-zaslon.png)
 
-Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. V 2. fazi so zgoraj še ime uporabnika in gumba »Zgodovina« in »Odjava«, v 3. fazi gumb »Opravila«. **Pokriva:** US-01, US-03, US-05, US-07
+Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. Zgoraj sta ime uporabnika in gumb »Odjava«; gumb »Zgodovina« pride z zaslonom za zgodovino, gumb »Opravila« v 3. fazi. **Pokriva:** US-01, US-03, US-05, US-07
 
 #### Skener
 
@@ -440,7 +445,7 @@ Slika s kamere v živo, okvir za kodo in gumb »Nazaj«. Ko v okvirju prepozna Q
 
 ![Zaslon paketa](img/paket.png)
 
-Od zgoraj navzdol: gumb »Nazaj«, številka paketa, opravilo z navodilom (npr. »Premik: premakni paket na navedeno lokacijo.«), lokacija, datum, opomba in spodaj gumb »Opravljeno, skeniraj naslednjega«. V 2. fazi je nad opravilom »Korak 2 od 3«, gumb pa se glasi »Opravljeno, naslednji korak«, če ima paket še opravila. Obvestilo o napaki je nad gumbom. **Pokriva:** US-02, US-04, US-07
+Od zgoraj navzdol: gumb »Nazaj«, številka paketa, »Korak 2 od 3«, opravilo z navodilom (npr. »Premik: premakni paket na navedeno lokacijo.«), lokacija, datum, opomba in spodaj gumb. Ta se glasi »Opravljeno, naslednji korak«, pri zadnjem opravilu »Opravljeno, skeniraj naslednjega«, med čakanjem na strežnik »Shranjevanje …«. Obvestilo o napaki je nad gumbom. **Pokriva:** US-02, US-04, US-07
 
 #### Prijava (2. faza)
 
@@ -490,16 +495,11 @@ flowchart LR
 
 ### 5.3 Plasti aplikacije
 
-Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `ScanScreen`, `ScannerScreen` in `PackageScreen`. Stanje (vsebina zadnje kode, pravkar opravljeni paket in napaka) je v `MainActivity` v `rememberSaveable`, zato preživi obračanje zaslona. Funkcija `parsePackage` iz vsebine kode naredi `PackageInfo`. Repozitorija in ViewModela v 1. fazi ni, ker ni podatkovnega vira.
+Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `LoginScreen`, `ScanScreen`, `ScannerScreen` in `PackageScreen`, `MainActivity` izbere, kateri je prikazan.
 
-```mermaid
-flowchart LR
-    UI[ScanScreen, ScannerScreen, PackageScreen] --> ST[MainActivity: stanje]
-    ST --> P[parsePackage]
-    UI --> GS[CameraX in ML Kit]
-```
-
-**2. faza:** `QScanRepository` kliče strežnik in hrani žeton ter naslov strežnika, `QScanViewModel` hrani stanje prijave. Stanje skeniranja je še v `MainActivity`; v `QScanViewModel` se preseli, ko bodo podatki o paketu s strežnika. Iz vsebine kode aplikacija prebere samo številko paketa.
+- **`QScanViewModel`** hrani stanje: prijavljenega uporabnika, odprti paket, skeniranje in obvestila. Stanje preživi obračanje zaslona. Če sistem aplikacijo v ozadju zapre, ostane samo podatek, da je bil skener odprt; paket je treba znova skenirati.
+- **`QScanRepository`** kliče strežnik in hrani žeton ter naslov strežnika.
+- **`packageId`** iz vsebine kode prebere številko paketa, **`readPackage`** iz odgovora strežnika naredi `PackageInfo`.
 
 ```mermaid
 flowchart LR
@@ -546,7 +546,7 @@ Koda je JSON z enim objektom. V 1. fazi vsebuje vse podatke o paketu:
 
 Stare nalepke z `"v":1` ostanejo uporabne, vendar aplikacija iz njih prebere samo `id`. Drugi podatki na nalepki se ne upoštevajo, ker velja zapis v bazi.
 
-Testne kode so v [`test-qr/`](test-qr/), njihova vsebina v [`payloads.json`](test-qr/payloads.json). V 2. fazi bodo kode 01–03 v obliki `"v":2`, koda 04 dobi `"v":3`, nova koda 06 pa bo stara nalepka z `"v":1`.
+Testne kode so v [`test-qr/`](test-qr/), njihova vsebina v [`payloads.json`](test-qr/payloads.json). Kode 01–03 so v obliki `"v":2`, koda 04 ima nepodprto `"v":3`, koda 05 ni QScan koda, koda 06 je stara nalepka z `"v":1`.
 
 ### 6.2 Podatkovna baza (2. faza)
 
@@ -714,7 +714,7 @@ sequenceDiagram
     A->>G: preveri dovoljenje, zaženi kamero
     alt koda prebrana
         G-->>A: rawValue
-        A->>A: parsePackage(rawValue)
+        A->>A: preveri vsebino kode
         alt veljavna
             A-->>D: zaslon Paket
         else neveljavna
@@ -814,6 +814,7 @@ stateDiagram-v2
 - **Izhod:** številka paketa ali `null`
 - **Pravilo:** besedilo mora biti JSON objekt z `v` enakim `1` ali `2` in `id`, ki ima po odstranitvi presledkov na robovih od 1 do 32 znakov. Druga polja se ne preverjajo.
 - **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 3`, `id` samo s presledki ali daljši od 32 znakov → `null`.
+- **Funkcija:** `packageId`
 - **Primer:** `{"v":2,"id":"PKG-1"}` in `{"v":1,"id":"PKG-1","task":"inspect"}` → `PKG-1`.
 
 ### 8.5 Algoritem: zaključek opravila (2. faza)
@@ -835,24 +836,24 @@ stateDiagram-v2
 
 | Zgodba | Prioriteta | Zasloni | Preverjanje | Stanje |
 |---|---|---|---|---|
-| US-01 | Must | Začetni, Skener | `QrDecodeTest` (kode 01–05), `PackageParserTest` (izbira kode), ročni test na emulatorju | 1. faza narejena: preverjeno na emulatorju, na telefonu ne |
-| US-02 | Must | Paket | `PackageParserTest`, emulator s kodo 02; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
-| US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, emulator s kodo 05; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
-| US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), emulator; 2. faza: test strežnika | 1. faza narejena: preverjeno na emulatorju, na telefonu ne; 2. faza načrtovana |
-| US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza: prijava in odjava narejeni in preverjeni na emulatorju, na telefonu ne; obvestilo o potekli prijavi načrtovano |
+| US-01 | Must | Začetni, Skener | `QrDecodeTest` (kode 01–06), `PackageParserTest` (izbira kode), ročni test na emulatorju | 1. faza narejena: preverjeno na emulatorju, na telefonu ne |
+| US-02 | Must | Paket | `PackageParserTest`, `server/test/server.test.js`, emulator s kodama 02 in 06 | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
+| US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, `server/test/server.test.js`, emulator s kodama 04 in 05 ter z neznanim paketom | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
+| US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), `QScanRepositoryTest`, `server/test/server.test.js`, emulator | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
+| US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
 | US-06 | Must | Zgodovina | `server/test/server.test.js`, ročni test | 2. faza: strežnik narejen; zaslon načrtovan |
-| US-07 | Must | Prijava, Začetni, Paket, Zgodovina | `QScanRepositoryTest`, ročni test brez povezave | 2. faza: pri prijavi narejeno in preverjeno na emulatorju, drugje načrtovano |
+| US-07 | Must | Prijava, Začetni, Paket, Zgodovina | `QScanRepositoryTest`, ročni test brez povezave in z izgubljenim odgovorom | 2. faza: narejeno in preverjeno na emulatorju; zaslon Zgodovina še manjka |
 | US-08 | Could | Opravila | test strežnika, ročni test | načrtovano, 3. faza |
 
 ### 9.1 Vrstni red izvedbe
 
 | Korak | Del | Vsebina | Zgodbe |
 |---|---|---|---|
-| 1 | Dokumentacija | ta različica specifikacije | |
-| 2 | Strežnik | tabele, skripta s testnimi podatki, prijava | US-05 |
-| 3 | Aplikacija | zaslon za prijavo, povezava s strežnikom | US-05, US-07 |
+| 1 | Dokumentacija | specifikacija 2. in 3. faze: narejeno | |
+| 2 | Strežnik | tabele, skripta s testnimi podatki, prijava: narejeno | US-05 |
+| 3 | Aplikacija | zaslon za prijavo, povezava s strežnikom: narejeno | US-05, US-07 |
 | 4 | Strežnik | skeniranje, zaključek opravila, zgodovina: narejeno | US-02, US-03, US-04, US-06 |
-| 5 | Aplikacija | paket s strežnika, več korakov, nova oblika kode in testne kode | US-02, US-03, US-04, US-07 |
+| 5 | Aplikacija | paket s strežnika, več korakov, nova oblika kode in testne kode: narejeno | US-02, US-03, US-04, US-07 |
 | 6 | Aplikacija | zgodovina | US-06 |
 | 7 | Oboje | seznam opravil, če ostane čas | US-08 |
 | 8 | Oboje | preverjanje na telefonu, posnetki zaslonov, končna specifikacija | vse |
@@ -871,3 +872,4 @@ stateDiagram-v2
 | 0.6 | 13. 12. 2026 | Strežnik: tabele, skripta s testnimi podatki, prijava in odjava, preverjeno na MariaDB 13.1; nova napaka `not_found` |
 | 0.7 | 13. 12. 2026 | Aplikacija: zaslon za prijavo, odjava in povezava s strežnikom; `targetSdk` 36; nova scenarija za odjavo brez povezave in napačen naslov strežnika ter obvestilo o napaki strežnika |
 | 0.8 | 13. 12. 2026 | Strežnik: skeniranje paketa, zaključevanje opravil in zgodovina; aplikacija teh poti še ne uporablja |
+| 0.9 | 17. 12. 2026 | Aplikacija: podatki o paketu s strežnika, več korakov, zaključek opravila, obvestilo o potekli prijavi; nova oblika kode `"v":2` in nove testne kode; scenarij za staro nalepko; nova posnetka zaslonov |
