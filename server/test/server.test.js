@@ -27,6 +27,13 @@ async function post(path, { body, token } = {}) {
   return { status: res.status, body: text && JSON.parse(text) }
 }
 
+async function get(path, token) {
+  const res = await fetch(`http://localhost:${server.address().port}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  return { status: res.status, body: await res.json() }
+}
+
 const login = (username, password) => post('/login', { body: { username, password } })
 const sha256 = text => createHash('sha256').update(text).digest('hex')
 
@@ -64,10 +71,84 @@ test('a token expires after 12 hours', async () => {
 })
 
 test('everything except login needs a token', async () => {
-  for (const path of ['/logout', '/no-such-route']) {
+  for (const path of ['/logout', '/packages/PKG-000123/scan', '/no-such-route']) {
     assert.equal((await post(path)).status, 401, path)
     assert.equal((await post(path, { token: 'made-up' })).status, 401, path)
   }
+})
+
+test('scanning records the user and returns the next open task', async () => {
+  const { body: { token } } = await login('ana', 'qscan-demo')
+  const result = await post('/packages/PKG-000123/scan', { token })
+  assert.equal(result.status, 200)
+  assert.ok(Number.isInteger(result.body.scanId))
+  assert.deepEqual(result.body.package, {
+    id: 'PKG-000123', date: '2026-11-26', note: 'Krhko, ne zlagaj.', stepCount: 3,
+    task: { id: 4, step: 2, type: 'MOVE', location: 'A-03-2' },
+  })
+  const [scan] = await pool.query(
+    'SELECT package_id, user_id FROM scans WHERE id = ?', [result.body.scanId])
+  const [user] = await pool.query('SELECT id FROM users WHERE username = ?', ['ana'])
+  assert.equal(scan.package_id, 'PKG-000123')
+  assert.equal(scan.user_id, user.id)
+  assert.deepEqual(await post('/packages/missing/scan', { token }),
+    { status: 404, body: { error: 'package_not_found' } })
+  await pool.query('INSERT INTO packages (id) VALUES (?)', ['box/1'])
+  const empty = await post('/packages/box%2F1/scan', { token })
+  assert.deepEqual(empty.body.package, { id: 'box/1', date: null, note: null, stepCount: 0, task: null })
+  await pool.query(
+    'UPDATE tasks SET completed_at = UTC_TIMESTAMP(), completed_scan_id = ? WHERE package_id = ?',
+    [result.body.scanId, 'PKG-000123'])
+  const completed = await post('/packages/PKG-000123/scan', { token })
+  assert.equal(completed.body.package.stepCount, 3)
+  assert.equal(completed.body.package.task, null)
+})
+
+test('completion validates ownership, order and retries, and serializes concurrent requests', async () => {
+  const { body: { token: ana } } = await login('ana', 'qscan-demo')
+  const { body: { token: marko } } = await login('marko', 'qscan-demo')
+  const a = (await post('/packages/PKG-000121/scan', { token: ana })).body
+  const b = (await post('/packages/PKG-000121/scan', { token: marko })).body
+  const other = (await post('/packages/PKG-000130/scan', { token: ana })).body
+  const complete = (id, scanId, token = ana) => post(`/tasks/${id}/complete`, { token, body: { scanId } })
+
+  assert.equal((await post('/tasks/1/complete', { body: { scanId: a.scanId } })).status, 401)
+  assert.equal((await complete(99999, a.scanId)).status, 404)
+  for (const scanId of [null, 0, '1', 1.5, b.scanId, other.scanId])
+    assert.deepEqual(await complete(1, scanId), { status: 400, body: { error: 'bad_request' } })
+  const skipped = await complete(2, a.scanId)
+  assert.equal(skipped.status, 409)
+  assert.equal(skipped.body.package.task.id, 1)
+
+  const results = await Promise.all([complete(1, a.scanId), complete(1, b.scanId, marko)])
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409])
+  assert.ok(results.every(r => r.body.package.task.id === 2))
+  const winner = results[0].status === 200 ? [a.scanId, ana] : [b.scanId, marko]
+  const retry = await complete(1, ...winner)
+  assert.equal(retry.status, 200)
+  assert.equal(retry.body.package.task.id, 2)
+  const done = await complete(2, a.scanId)
+  assert.equal(done.status, 200)
+  assert.equal(done.body.package.task, null)
+})
+
+test('history returns only the latest 50 own scans and completed tasks', async () => {
+  const { body: { token: ana } } = await login('ana', 'qscan-demo')
+  const { body: { token: marko } } = await login('marko', 'qscan-demo')
+  assert.equal((await get('/scans')).status, 401)
+  const before = await get('/scans', ana)
+  assert.equal(before.status, 200)
+  assert.ok(before.body.some(s => s.packageId === 'PKG-000121' && s.completed.some(t => t.step === 2)))
+  assert.ok(before.body.every(s => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(s.scannedAt)))
+  const markoHistory = await get('/scans', marko)
+  assert.ok(markoHistory.body.every(s => !before.body.some(a => a.id === s.id)))
+  const [user] = await pool.query('SELECT id FROM users WHERE username = ?', ['ana'])
+  for (let i = 0; i < 51; i++)
+    await pool.query('INSERT INTO scans (package_id, user_id, scanned_at) VALUES (?, ?, UTC_TIMESTAMP())', ['PKG-000130', user.id])
+  const latest = (await get('/scans', ana)).body
+  assert.equal(latest.length, 50)
+  assert.ok(latest.every(s => s.packageId === 'PKG-000130' && s.completed.length === 0))
+  assert.ok(latest.every((s, i) => i === 0 || latest[i - 1].id > s.id))
 })
 
 test('passwords are stored only as salted hashes', async () => {
