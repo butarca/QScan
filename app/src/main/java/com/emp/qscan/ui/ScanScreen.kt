@@ -1,6 +1,5 @@
 package com.emp.qscan.ui
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
@@ -39,7 +38,7 @@ import com.emp.qscan.R
 import com.emp.qscan.ui.theme.QScanTheme
 
 @Composable
-fun ScanScreen(userName: String, @StringRes error: Int?, onScan: () -> Unit, onLogout: () -> Unit) {
+fun ScanScreen(userName: String, error: String?, loading: Boolean, onScan: () -> Unit, onLogout: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -64,9 +63,20 @@ fun ScanScreen(userName: String, @StringRes error: Int?, onScan: () -> Unit, onL
             ViewfinderMark(MaterialTheme.colorScheme.outlineVariant)
         }
         if (error != null) ErrorMessage(error)
-        Button(onClick = onScan, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+        Button(
+            onClick = onScan,
+            enabled = !loading,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) {
             Text(
-                stringResource(if (error == null) R.string.scan_button else R.string.retry_button),
+                stringResource(
+                    when {
+                        loading -> R.string.scan_loading
+                        error != null -> R.string.retry_button
+                        else -> R.string.scan_button
+                    },
+                ),
                 style = MaterialTheme.typography.titleMedium,
             )
         }
@@ -74,15 +84,15 @@ fun ScanScreen(userName: String, @StringRes error: Int?, onScan: () -> Unit, onL
 }
 
 @Composable
-internal fun ErrorMessage(@StringRes error: Int) = Row(
+internal fun ErrorMessage(error: String) = Row(
     Modifier
-        .padding(bottom = 16.dp)
+        .padding(top = 8.dp, bottom = 16.dp)
         .height(IntrinsicSize.Min)
         .semantics { liveRegion = LiveRegionMode.Polite },
 ) {
     Box(Modifier.width(3.dp).fillMaxHeight().background(MaterialTheme.colorScheme.error))
     Text(
-        stringResource(error),
+        error,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.error,
         modifier = Modifier.padding(start = 12.dp),
@@ -118,4 +128,4 @@ internal fun ViewfinderMark(color: Color) {
 
 @Preview(showSystemUi = true)
 @Composable
-private fun ScanPreview() = QScanTheme { Surface { ScanScreen("Ana Kovač", R.string.error_invalid, {}, {}) } }
+private fun ScanPreview() = QScanTheme { Surface { ScanScreen("Ana Kovač", stringResource(R.string.error_invalid), false, {}, {}) } }
