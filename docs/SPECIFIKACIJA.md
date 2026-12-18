@@ -5,9 +5,9 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
-| **Različica dokumenta** | 0.9, 17. 12. 2026 |
+| **Različica dokumenta** | 0.10, 17. 12. 2026 |
 
-> **Stanje:** 1. faza je narejena. Od 2. faze manjka samo še zaslon za zgodovino; strežnik jo že vrača. Deli z oznako **3. faza** opisujejo načrt in še niso narejeni. Delov z oznako **1. faza**, ki jih je 2. faza zamenjala, aplikacija ne uporablja več. Stanje po zgodbah je v poglavju 9.
+> **Stanje:** 1. in 2. faza sta narejeni in preverjeni na emulatorju, na telefonu še ne. Deli z oznako **3. faza** opisujejo načrt in še niso narejeni. Delov z oznako **1. faza**, ki jih je 2. faza zamenjala, aplikacija ne uporablja več. Stanje po zgodbah je v poglavju 9.
 
 ---
 
@@ -297,6 +297,8 @@ Scenario: prazen seznam
   Then se izpiše »Ni še nobenega skeniranja.«
 ```
 
+Prikaže se zadnjih 50 skeniranj. Čas skeniranja je v časovnem pasu telefona.
+
 ### US-07: Strežnik ni dosegljiv (2. faza)
 
 **Kot** skladiščnik **želim** vedeti, kadar se podatki niso naložili ali shranili, **da** ne mislim, da je opravilo zabeleženo.
@@ -321,6 +323,12 @@ Scenario: odgovor strežnika se izgubi
   When skladiščnik znova tapne »Opravljeno«
   Then opravilo ostane zaključeno enkrat
   And zaslon pokaže naslednje opravilo paketa
+
+Scenario: zgodovina brez povezave
+  Given telefon nima povezave s strežnikom
+  When skladiščnik odpre »Zgodovina«
+  Then se izpiše »Strežnik ni dosegljiv. Preveri povezavo in poskusi znova.«
+  And gumb »Poskusi znova« zgodovino naloži znova
 
 Scenario: strežnik javi napako
   Given na vpisanem naslovu odgovori strežnik z napako ali drug program
@@ -427,13 +435,13 @@ Potekla prijava odpre zaslon Prijava z vsakega zaslona, ki kliče strežnik.
 
 ### 4.2 Zasloni
 
-Posnetka zaslonov Zgodovina in Opravila dodava, ko bosta narejena.
+Posnetek zaslona Opravila dodava, če bo narejen.
 
 #### Začetni zaslon
 
 ![Začetni zaslon z obvestilom o napaki](img/zacetni-zaslon.png)
 
-Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. Zgoraj sta ime uporabnika in gumb »Odjava«; gumb »Zgodovina« pride z zaslonom za zgodovino, gumb »Opravila« v 3. fazi. **Pokriva:** US-01, US-03, US-05, US-07
+Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. Zgoraj so ime uporabnika ter gumba »Zgodovina« in »Odjava«, v 3. fazi še gumb »Opravila«. **Pokriva:** US-01, US-03, US-05, US-07
 
 #### Skener
 
@@ -454,6 +462,8 @@ Od zgoraj navzdol: gumb »Nazaj«, številka paketa, »Korak 2 od 3«, opravilo 
 Polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«, ki deluje, ko so izpolnjena vsa polja. Za naslov zadošča npr. `192.168.1.20`; aplikacija sama doda `http://` in vrata 3000. Naslov si zapomni. Obvestilo o napaki je nad gumbom. **Pokriva:** US-05, US-07
 
 #### Zgodovina (2. faza)
+
+![Zgodovina skeniranj](img/zgodovina.png)
 
 Zadnjih 50 lastnih skeniranj, najnovejše na vrhu: številka paketa, datum in ura, zaključena opravila. **Pokriva:** US-06, US-07
 
@@ -495,11 +505,11 @@ flowchart LR
 
 ### 5.3 Plasti aplikacije
 
-Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `LoginScreen`, `ScanScreen`, `ScannerScreen` in `PackageScreen`, `MainActivity` izbere, kateri je prikazan.
+Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `LoginScreen`, `ScanScreen`, `ScannerScreen`, `PackageScreen` in `HistoryScreen`, `MainActivity` izbere, kateri je prikazan.
 
-- **`QScanViewModel`** hrani stanje: prijavljenega uporabnika, odprti paket, skeniranje in obvestila. Stanje preživi obračanje zaslona. Če sistem aplikacijo v ozadju zapre, ostane samo podatek, da je bil skener odprt; paket je treba znova skenirati.
+- **`QScanViewModel`** hrani stanje: prijavljenega uporabnika, odprti paket, skeniranje, zgodovino in obvestila. Stanje preživi obračanje zaslona. Če sistem aplikacijo v ozadju zapre, ostane samo podatek, da je bil skener odprt; paket je treba znova skenirati.
 - **`QScanRepository`** kliče strežnik in hrani žeton ter naslov strežnika.
-- **`packageId`** iz vsebine kode prebere številko paketa, **`readPackage`** iz odgovora strežnika naredi `PackageInfo`.
+- **`packageId`** iz vsebine kode prebere številko paketa, **`readPackage`** in **`readScans`** iz odgovora strežnika naredita `PackageInfo` in seznam skeniranj.
 
 ```mermaid
 flowchart LR
@@ -841,8 +851,8 @@ stateDiagram-v2
 | US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, `server/test/server.test.js`, emulator s kodama 04 in 05 ter z neznanim paketom | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
 | US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), `QScanRepositoryTest`, `server/test/server.test.js`, emulator | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
 | US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
-| US-06 | Must | Zgodovina | `server/test/server.test.js`, ročni test | 2. faza: strežnik narejen; zaslon načrtovan |
-| US-07 | Must | Prijava, Začetni, Paket, Zgodovina | `QScanRepositoryTest`, ročni test brez povezave in z izgubljenim odgovorom | 2. faza: narejeno in preverjeno na emulatorju; zaslon Zgodovina še manjka |
+| US-06 | Must | Zgodovina | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
+| US-07 | Must | Prijava, Začetni, Paket, Zgodovina | `QScanRepositoryTest`, ročni test brez povezave in z izgubljenim odgovorom | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
 | US-08 | Could | Opravila | test strežnika, ročni test | načrtovano, 3. faza |
 
 ### 9.1 Vrstni red izvedbe
@@ -854,7 +864,7 @@ stateDiagram-v2
 | 3 | Aplikacija | zaslon za prijavo, povezava s strežnikom: narejeno | US-05, US-07 |
 | 4 | Strežnik | skeniranje, zaključek opravila, zgodovina: narejeno | US-02, US-03, US-04, US-06 |
 | 5 | Aplikacija | paket s strežnika, več korakov, nova oblika kode in testne kode: narejeno | US-02, US-03, US-04, US-07 |
-| 6 | Aplikacija | zgodovina | US-06 |
+| 6 | Aplikacija | zgodovina: narejeno | US-06 |
 | 7 | Oboje | seznam opravil, če ostane čas | US-08 |
 | 8 | Oboje | preverjanje na telefonu, posnetki zaslonov, končna specifikacija | vse |
 
@@ -873,3 +883,4 @@ stateDiagram-v2
 | 0.7 | 13. 12. 2026 | Aplikacija: zaslon za prijavo, odjava in povezava s strežnikom; `targetSdk` 36; nova scenarija za odjavo brez povezave in napačen naslov strežnika ter obvestilo o napaki strežnika |
 | 0.8 | 13. 12. 2026 | Strežnik: skeniranje paketa, zaključevanje opravil in zgodovina; aplikacija teh poti še ne uporablja |
 | 0.9 | 17. 12. 2026 | Aplikacija: podatki o paketu s strežnika, več korakov, zaključek opravila, obvestilo o potekli prijavi; nova oblika kode `"v":2` in nove testne kode; scenarij za staro nalepko; nova posnetka zaslonov |
+| 0.10 | 17. 12. 2026 | Aplikacija: zaslon Zgodovina, s tem je 2. faza narejena; scenarij za zgodovino brez povezave |

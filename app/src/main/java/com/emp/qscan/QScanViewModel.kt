@@ -36,9 +36,14 @@ class QScanViewModel(private val app: Application, private val saved: SavedState
     /** The opened package, or null when none is. */
     var scan by mutableStateOf<Scan?>(null)
         private set
+    var showingHistory by mutableStateOf(false)
+        private set
+    /** Null until the server has sent it. */
+    var history by mutableStateOf<List<PastScan>?>(null)
+        private set
     var error by mutableStateOf<String?>(null)
         private set
-    /** Waiting for the server to open a package or complete a task. */
+    /** Waiting for the server to open a package, complete a task or send the history. */
     var busy by mutableStateOf(false)
         private set
 
@@ -60,7 +65,7 @@ class QScanViewModel(private val app: Application, private val saved: SavedState
     }
 
     fun logout() {
-        closePackage()
+        backToStart()
         userName = null
         viewModelScope.launch { repository.logout() }
     }
@@ -80,44 +85,52 @@ class QScanViewModel(private val app: Application, private val saved: SavedState
         val id = packageId(raw) ?: return closeScanner(R.string.error_invalid)
         closeScanner()
         code = raw
-        ask(id) { repository.scan(id) }
+        ask({ repository.scan(id) }, id) { answer -> answer.value?.let { scan = it } }
     }
 
     /** Completes the open task, or moves on to the next package when there is none. */
     fun done() {
         val (scanId, pkg) = scan ?: return
-        if (pkg.task == null) nextPackage() else ask(pkg.id) { repository.complete(scanId, pkg.task.id) }
+        if (pkg.task == null) return nextPackage()
+        ask({ repository.complete(scanId, pkg.task.id) }) { answer ->
+            if (answer.error == null && answer.value?.pkg?.task == null) nextPackage() else answer.value?.let { scan = it }
+        }
     }
 
-    fun closePackage() {
+    /** Also used to try again after an error. */
+    fun openHistory() {
+        showingHistory = true
+        ask({ repository.history() }) { history = it.value }
+    }
+
+    fun backToStart() {
         request?.cancel()
         busy = false
         scan = null
+        showingHistory = false
+        history = null
         error = null
     }
 
     private fun nextPackage() {
-        closePackage()
+        backToStart()
         openScanner(justFinished = code)
     }
 
-    private fun ask(packageId: String, call: suspend () -> Answer) {
+    private fun <T> ask(call: suspend () -> Answer<T>, packageId: String = "", show: (Answer<T>) -> Unit) {
         if (busy) return
         busy = true
         error = null
         request = viewModelScope.launch {
             val answer = call()
-            val completing = scan != null
             busy = false
             userName = repository.userName
             if (userName == null) {
                 loginError = answer.error
-                closePackage()
-            } else if (completing && answer.error == null && answer.scan?.pkg?.task == null) {
-                nextPackage()
+                backToStart()
             } else {
                 error = answer.error?.let { app.getString(it, packageId) }
-                answer.scan?.let { scan = it }
+                show(answer)
             }
         }
     }

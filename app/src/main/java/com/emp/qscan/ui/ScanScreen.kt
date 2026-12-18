@@ -2,8 +2,10 @@ package com.emp.qscan.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -24,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -38,17 +41,30 @@ import com.emp.qscan.R
 import com.emp.qscan.ui.theme.QScanTheme
 
 @Composable
-fun ScanScreen(userName: String, error: String?, loading: Boolean, onScan: () -> Unit, onLogout: () -> Unit) {
+fun ScanScreen(
+    userName: String,
+    error: String?,
+    loading: Boolean,
+    onScan: () -> Unit,
+    onHistory: () -> Unit,
+    onLogout: () -> Unit,
+) {
     Column(
         Modifier
             .fillMaxSize()
             .safeDrawingPadding()
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(userName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = onLogout, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.logout), style = MaterialTheme.typography.titleSmall)
+        // The buttons move below the name when large text leaves no room beside it.
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(userName, style = MaterialTheme.typography.titleMedium)
+            Row {
+                TextButton(onClick = onHistory, enabled = !loading, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.history), style = MaterialTheme.typography.titleSmall)
+                }
+                TextButton(onClick = onLogout, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.logout), style = MaterialTheme.typography.titleSmall)
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -59,7 +75,8 @@ fun ScanScreen(userName: String, error: String?, loading: Boolean, onScan: () ->
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // Clipped because the frame ignores the box when large text leaves it no height.
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
             ViewfinderMark(MaterialTheme.colorScheme.outlineVariant)
         }
         if (error != null) ErrorMessage(error)
@@ -128,4 +145,4 @@ internal fun ViewfinderMark(color: Color) {
 
 @Preview(showSystemUi = true)
 @Composable
-private fun ScanPreview() = QScanTheme { Surface { ScanScreen("Ana Kovač", stringResource(R.string.error_invalid), false, {}, {}) } }
+private fun ScanPreview() = QScanTheme { Surface { ScanScreen("Ana Kovač", stringResource(R.string.error_invalid), false, {}, {}, {}) } }
