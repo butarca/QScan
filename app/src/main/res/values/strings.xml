@@ -8,6 +8,9 @@
     <string name="login_button">Prijava</string>
     <string name="login_busy">Prijavljanje …</string>
     <string name="logout">Odjava</string>
+    <string name="history">Zgodovina</string>
+    <string name="history_empty">Ni še nobenega skeniranja.</string>
+    <string name="history_none_completed">Brez zaključenega opravila</string>
     <string name="error_credentials">Napačno uporabniško ime ali geslo.</string>
     <string name="error_unreachable">Strežnik ni dosegljiv. Preveri povezavo in poskusi znova.</string>
     <string name="error_server">Strežnik je javil napako. Preveri naslov strežnika in poskusi znova.</string>

@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import com.emp.qscan.ui.HistoryScreen
 import com.emp.qscan.ui.LoginScreen
 import com.emp.qscan.ui.PackageScreen
 import com.emp.qscan.ui.ScanScreen
@@ -62,13 +63,15 @@ private fun QScanApp(userName: String, model: QScanViewModel) {
             onError = { model.closeScanner(R.string.error_scanner) },
             onCancel = { model.closeScanner() },
         )
+        model.showingHistory -> HistoryScreen(model.history, model.error, onBack = model::backToStart, onRetry = model::openHistory)
         scan == null -> ScanScreen(
             userName,
             model.error,
             model.busy,
             onScan = { camera.launch(Manifest.permission.CAMERA) },
+            onHistory = model::openHistory,
             onLogout = model::logout,
         )
-        else -> PackageScreen(scan.pkg, model.error, model.busy, onBack = model::closePackage, onDone = model::done)
+        else -> PackageScreen(scan.pkg, model.error, model.busy, onBack = model::backToStart, onDone = model::done)
     }
 }

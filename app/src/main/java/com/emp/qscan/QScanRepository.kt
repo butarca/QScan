@@ -4,8 +4,10 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
@@ -16,8 +18,8 @@ import kotlin.concurrent.thread
 /** A package opened by scan [id], which the server needs to complete its tasks. */
 data class Scan(val id: Int, val pkg: PackageInfo)
 
-/** [scan] is what to show now, or null to leave the screen as it is. [error] is the string resource of a message. */
-data class Answer(val scan: Scan?, val error: Int?)
+/** [value] is what to show now, or null to leave the screen as it is. [error] is the string resource of a message. */
+data class Answer<out T>(val value: T?, val error: Int?)
 
 /** Talks to the QScan server and remembers the login. The API is described in docs/SPECIFIKACIJA.md, 7.2. */
 class QScanRepository(private val prefs: SharedPreferences) {
@@ -48,15 +50,17 @@ class QScanRepository(private val prefs: SharedPreferences) {
         }
     }
 
-    suspend fun scan(packageId: String): Answer =
-        ask("/packages/${URLEncoder.encode(packageId, "UTF-8").replace("+", "%20")}/scan")
+    suspend fun scan(packageId: String): Answer<Scan> =
+        ask({ readAnswer(it) }) { post("$server/packages/${URLEncoder.encode(packageId, "UTF-8").replace("+", "%20")}/scan", token = it) }
 
     /** Safe to repeat when the answer got lost: the server completes a task only once. */
-    suspend fun complete(scanId: Int, taskId: Int): Answer =
-        ask("/tasks/$taskId/complete", JSONObject().put("scanId", scanId), scanId)
+    suspend fun complete(scanId: Int, taskId: Int): Answer<Scan> =
+        ask({ readAnswer(it, scanId) }) { post("$server/tasks/$taskId/complete", JSONObject().put("scanId", scanId), it) }
 
-    private suspend fun ask(path: String, body: JSONObject? = null, scanId: Int? = null): Answer = try {
-        val answer = readAnswer(post(server + path, body, prefs.getString("token", null)).body, scanId)
+    suspend fun history(): Answer<List<PastScan>> = ask(::readHistory) { get("$server/scans", it) }
+
+    private suspend fun <T> ask(read: (body: String) -> Answer<T>, call: suspend (token: String?) -> Response): Answer<T> = try {
+        val answer = read(call(prefs.getString("token", null)).body)
         if (answer.error == R.string.error_expired) prefs.edit { remove("token").remove("name") }
         answer
     } catch (_: IOException) {
@@ -87,35 +91,50 @@ fun serverUrl(input: String): String? {
 }
 
 /** Reads the answer to a scan, or to a task completed under [scanId]. Throws [JSONException] when it is not from a QScan server. */
-fun readAnswer(body: String, scanId: Int? = null): Answer {
+fun readAnswer(body: String, scanId: Int? = null): Answer<Scan> {
     val json = JSONObject(body)
-    fun scan() = Scan(scanId ?: json.getInt("scanId"), readPackage(json.getJSONObject("package")))
-    return when (json.optString("error")) {
-        "" -> Answer(scan(), null)
-        "task_not_open" -> Answer(scan(), R.string.error_task_taken)
-        "package_not_found" -> Answer(null, R.string.error_unknown_package)
-        "unauthorized" -> Answer(null, R.string.error_expired)
-        else -> Answer(null, R.string.error_server)
-    }
+    val error = if (json.has("error")) errorMessage(json) else null
+    // The server also sends the package when somebody else was faster.
+    if (error != null && error != R.string.error_task_taken) return Answer(null, error)
+    return Answer(Scan(scanId ?: json.getInt("scanId"), readPackage(json.getJSONObject("package"))), error)
+}
+
+/** Reads the answer to a request for the scan history. Throws [JSONException] when it is not from a QScan server. */
+fun readHistory(body: String): Answer<List<PastScan>> = when (val json = JSONTokener(body).nextValue()) {
+    is JSONArray -> Answer(readScans(json), null)
+    is JSONObject -> Answer(null, errorMessage(json))
+    else -> throw JSONException("not a list of scans")
+}
+
+private fun errorMessage(json: JSONObject): Int = when (json.optString("error")) {
+    "task_not_open" -> R.string.error_task_taken
+    "package_not_found" -> R.string.error_unknown_package
+    "unauthorized" -> R.string.error_expired
+    else -> R.string.error_server
 }
 
 class Response(val status: Int, val body: String)
 
 /** Throws [IOException] when there is no answer within 5 seconds. The server may still have handled the request. */
-suspend fun post(url: String, body: JSONObject? = null, token: String? = null): Response =
+suspend fun post(url: String, body: JSONObject? = null, token: String? = null): Response = request("POST", url, body, token)
+
+/** Same limits as [post]. */
+suspend fun get(url: String, token: String?): Response = request("GET", url, null, token)
+
+private suspend fun request(method: String, url: String, body: JSONObject?, token: String?): Response =
     // Looking up the address has no timeout and cannot be interrupted, so it is left behind on its own thread.
     withTimeoutOrNull(TIMEOUT_MS.toLong()) {
-        suspendCancellableCoroutine { answer -> thread { answer.resumeWith(runCatching { send(url, body, token) }) } }
+        suspendCancellableCoroutine { answer -> thread { answer.resumeWith(runCatching { send(method, url, body, token) }) } }
     } ?: throw SocketTimeoutException()
 
 private const val TIMEOUT_MS = 5_000
 
-private fun send(url: String, body: JSONObject?, token: String?): Response {
+private fun send(method: String, url: String, body: JSONObject?, token: String?): Response {
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
         connection.connectTimeout = TIMEOUT_MS
         connection.readTimeout = TIMEOUT_MS
-        connection.requestMethod = "POST"
+        connection.requestMethod = method
         // A reused connection may already be closed by the server; Android would then silently send the request again.
         connection.setRequestProperty("Connection", "close")
         if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")

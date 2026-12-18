@@ -44,9 +44,7 @@ fun PackageScreen(info: PackageInfo, error: String?, saving: Boolean, onBack: ()
             .safeDrawingPadding()
             .padding(horizontal = 24.dp, vertical = 8.dp),
     ) {
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("← " + stringResource(R.string.back), style = MaterialTheme.typography.titleSmall)
-        }
+        BackButton(onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(16.dp))
             Label(R.string.package_eyebrow)
@@ -92,6 +90,11 @@ fun PackageScreen(info: PackageInfo, error: String?, saving: Boolean, onBack: ()
             )
         }
     }
+}
+
+@Composable
+internal fun BackButton(onBack: () -> Unit) = TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+    Text("← " + stringResource(R.string.back), style = MaterialTheme.typography.titleSmall)
 }
 
 @Composable

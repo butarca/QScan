@@ -1,8 +1,14 @@
 package com.emp.qscan
 
 import androidx.annotation.StringRes
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.text.ParsePosition
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 
 enum class TaskType(@param:StringRes val label: Int, @param:StringRes val hint: Int) {
@@ -22,6 +28,11 @@ data class PackageInfo(
     val task: Task?,
 )
 
+/** One of the user's own earlier scans and the tasks completed with it. */
+data class PastScan(val id: Int, val packageId: String, val scannedAt: Date, val completed: List<CompletedTask>)
+
+data class CompletedTask(val type: TaskType, val location: String?)
+
 private val ISO_DATE = Regex("""\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])""")
 
 /** Reads a package from a server answer. Throws [JSONException] when it is not what docs/SPECIFIKACIJA.md, 7.2 promises. */
@@ -30,16 +41,28 @@ fun readPackage(json: JSONObject) = PackageInfo(
     date = json.text("date")?.also { if (!ISO_DATE.matches(it)) throw JSONException("date: $it") },
     note = json.text("note"),
     stepCount = json.getInt("stepCount"),
-    task = if (json.isNull("task")) null else json.getJSONObject("task").let { task ->
-        val type = task.getString("type")
-        Task(
-            task.getInt("id"),
-            task.getInt("step"),
-            TaskType.entries.firstOrNull { it.name == type } ?: throw JSONException("type: $type"),
-            task.text("location"),
-        )
+    task = if (json.isNull("task")) null else json.getJSONObject("task").let {
+        Task(it.getInt("id"), it.getInt("step"), it.taskType(), it.text("location"))
     },
 )
+
+/** Reads the scan history from a server answer. Throws [JSONException] like [readPackage]. */
+fun readScans(json: JSONArray): List<PastScan> {
+    val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
+    return json.objects().map { scan ->
+        PastScan(
+            id = scan.getInt("id"),
+            packageId = scan.getString("packageId"),
+            scannedAt = scan.getString("scannedAt").let { time.parse(it, ParsePosition(0)) ?: throw JSONException("scannedAt: $it") },
+            completed = scan.getJSONArray("completed").objects().map { CompletedTask(it.taskType(), it.text("location")) },
+        )
+    }
+}
+
+private fun JSONArray.objects() = List(length(), ::getJSONObject)
+
+private fun JSONObject.taskType(): TaskType =
+    getString("type").let { type -> TaskType.entries.firstOrNull { it.name == type } ?: throw JSONException("type: $type") }
 
 /**
  * Package number from a QR code: {"v":2,"id":"…"}, or null when it is not a QScan code.
