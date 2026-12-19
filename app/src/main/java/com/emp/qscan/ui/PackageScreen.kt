@@ -1,6 +1,7 @@
 package com.emp.qscan.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,6 +31,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,7 +61,7 @@ fun PackageScreen(info: PackageInfo, error: String?, saving: Boolean, onBack: ()
             // What to do and where: the whole top of the screen, in text for a glance from arm's length.
             HeroField {
                 BackButton(onBack, MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(info.id, style = CodeStyle.copy(fontSize = 20.sp))
+                Text(info.id, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(32.dp))
                 // Read aloud when the next step replaces the completed one.
                 Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
@@ -101,7 +109,30 @@ internal fun BackButton(onBack: () -> Unit, color: Color = MaterialTheme.colorSc
     contentPadding = PaddingValues(vertical = 8.dp),
     modifier = modifier.heightIn(min = 48.dp),
 ) {
-    Text("← " + stringResource(R.string.back), style = MaterialTheme.typography.titleSmall)
+    BackLabel()
+}
+
+/** The arrow is drawn to the size and weight of the text, because the font's own arrow is small and sits low. */
+@Composable
+internal fun BackLabel() = Row(verticalAlignment = Alignment.CenterVertically) {
+    val style = MaterialTheme.typography.titleSmall
+    val color = LocalContentColor.current
+    val em = with(LocalDensity.current) { style.fontSize.toDp() }
+    Canvas(Modifier.size(em * 1.1f, em * 0.8f)) {
+        val stroke = Stroke((em * 0.12f).toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val inset = stroke.width / 2
+        val mid = size.height / 2
+        val path = Path().apply {
+            moveTo(mid + inset, inset)
+            lineTo(inset, mid)
+            lineTo(mid + inset, size.height - inset)
+            moveTo(inset, mid)
+            lineTo(size.width - inset, mid)
+        }
+        drawPath(path, color, style = stroke)
+    }
+    Spacer(Modifier.width(em * 0.5f))
+    Text(stringResource(R.string.back), style = style)
 }
 
 /** One square per step, filled up to the current one. The text beside it says the same, so the squares are not read aloud. */

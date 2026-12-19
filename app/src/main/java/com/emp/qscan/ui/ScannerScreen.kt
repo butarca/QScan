@@ -144,7 +144,7 @@ fun ScannerScreen(finished: String?, onResult: (String) -> Unit, onError: () -> 
             shape = MaterialTheme.shapes.extraSmall,
             modifier = Modifier.safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp).heightIn(min = 48.dp),
         ) {
-            Text("← " + stringResource(R.string.back), style = MaterialTheme.typography.titleSmall)
+            BackLabel()
         }
         if (sawFinished) {
             Surface(

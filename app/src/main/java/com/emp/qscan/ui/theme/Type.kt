@@ -9,7 +9,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.sp
 import com.emp.qscan.R
 
-/** Geist for text, Geist Mono for codes. Static weights, because variable fonts need API 26 and minSdk is 24. */
+/** Geist for text, Geist Mono for the app name and shelf locations. Static weights, because variable fonts need API 26 and minSdk is 24. */
 // SemiBold is only for the user name on the home screen, which has to stand out from the menu buttons.
 private val Geist = FontFamily(
     Font(R.font.geist_regular, FontWeight.Normal),
@@ -41,5 +41,5 @@ val Typography = Typography(
     labelSmall = text(12, 16, FontWeight.Medium),
 )
 
-/** Label-printer look for IDs and shelf locations. */
+/** Label-printer look for the app name and shelf locations. */
 val CodeStyle = TextStyle(fontFamily = GeistMono, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Medium)
