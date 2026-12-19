@@ -9,6 +9,8 @@
     <string name="login_button">Prijava</string>
     <string name="login_busy">Prijavljanje …</string>
     <string name="logout">Odjava</string>
+    <string name="menu_open">Odpri meni</string>
+    <string name="menu_close">Zapri meni</string>
     <string name="history">Zgodovina</string>
     <string name="history_empty">Ni še nobenega skeniranja.</string>
     <string name="history_none_completed">Brez zaključenega opravila</string>

@@ -1,6 +1,15 @@
 package com.emp.qscan.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -24,17 +35,26 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.emp.qscan.R
@@ -57,20 +77,35 @@ fun ScanScreen(
 ) {
     Column(Modifier.fillMaxSize().belowHero()) {
         HeroField(Modifier.weight(1f)) {
-            // The buttons move below the name, and then below each other, when large text leaves no room.
+            // The buttons stay hidden behind the menu icon until it is tapped, then grow out to the left of it.
+            // They move below the name, and then below each other, when large text leaves no room.
+            var menuOpen by rememberSaveable { mutableStateOf(false) }
             FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(userName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 16.dp))
-                // Gap so a gloved thumb aimed at Zgodovina does not hit Odjava.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TextButton(onClick = onTasks, enabled = !loading, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.tasks), style = MaterialTheme.typography.titleSmall)
+                Text(userName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 16.dp))
+                // Shifted so the icon bars, not their 48 dp touch target, end on the screen margin; the 2 dp and the
+                // padding around the bars make the gap to the last button 16 dp, like the gaps between the buttons.
+                Row(Modifier.offset(x = MenuInset), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+                    AnimatedVisibility(
+                        menuOpen,
+                        Modifier.weight(1f, fill = false),
+                        enter = expandHorizontally(tween(220, easing = Out), Alignment.End) + fadeIn(tween(220, easing = Out)),
+                        exit = shrinkHorizontally(tween(160, easing = Out), Alignment.End) + fadeOut(tween(160, easing = Out)),
+                    ) {
+                        // Gap so a gloved thumb aimed at Zgodovina does not hit Odjava.
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            TextButton(onClick = onTasks, enabled = !loading, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.tasks), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal)
+                            }
+                            TextButton(onClick = onHistory, enabled = !loading, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.history), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal)
+                            }
+                            TextButton(onClick = onLogout, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.logout), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal)
+                            }
+                        }
                     }
-                    TextButton(onClick = onHistory, enabled = !loading, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.history), style = MaterialTheme.typography.titleSmall)
-                    }
-                    TextButton(onClick = onLogout, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.logout), style = MaterialTheme.typography.titleSmall)
-                    }
+                    // Measured first (the buttons have a weight), so large text wraps the buttons, not the icon.
+                    MenuToggle(menuOpen, MaterialTheme.colorScheme.onSecondaryContainer) { menuOpen = !menuOpen }
                 }
             }
             // The viewfinder is the whole point of the screen, so it takes the space and the title sits by the thumb.
@@ -103,6 +138,30 @@ fun ScanScreen(
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
+    }
+}
+
+private val Out = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
+private val MenuGlyph = 20.dp
+
+private val MenuInset = (48.dp - MenuGlyph) / 2
+
+/** Three bars; tapping them opens or closes the menu. */
+@Composable
+private fun MenuToggle(open: Boolean, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val label = stringResource(if (open) R.string.menu_close else R.string.menu_open)
+    Canvas(
+        modifier
+            .size(48.dp)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label; role = Role.Button },
+    ) {
+        val glyph = MenuGlyph.toPx()
+        val bar = 2.dp.toPx()
+        val x = (size.width - glyph) / 2
+        val top = (size.height - (bar * 3 + 5.dp.toPx() * 2)) / 2
+        for (i in 0..2) drawRect(color, Offset(x, top + i * (bar + 5.dp.toPx())), Size(glyph, bar))
     }
 }
 

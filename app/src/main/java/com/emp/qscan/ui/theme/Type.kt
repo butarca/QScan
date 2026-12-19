@@ -10,7 +10,12 @@ import androidx.compose.ui.unit.sp
 import com.emp.qscan.R
 
 /** Geist for text, Geist Mono for codes. Static weights, because variable fonts need API 26 and minSdk is 24. */
-private val Geist = FontFamily(Font(R.font.geist_regular, FontWeight.Normal), Font(R.font.geist_medium, FontWeight.Medium))
+// SemiBold is only for the user name on the home screen, which has to stand out from the menu buttons.
+private val Geist = FontFamily(
+    Font(R.font.geist_regular, FontWeight.Normal),
+    Font(R.font.geist_medium, FontWeight.Medium),
+    Font(R.font.geist_semibold, FontWeight.SemiBold),
+)
 private val GeistMono = FontFamily(Font(R.font.geist_mono_regular, FontWeight.Normal), Font(R.font.geist_mono_medium, FontWeight.Medium))
 
 // Headings and buttons wrap balanced, so no line ends on one lonely word (older Android versions may break words less evenly).

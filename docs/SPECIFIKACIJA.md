@@ -457,7 +457,7 @@ Barve so Noctua (bež in rjava) v svetli in temni temi, pisavi Geist in Geist Mo
 
 ![Začetni zaslon z obvestilom o napaki](img/zacetni-zaslon.png)
 
-Bež polje z imenom uporabnika, gumbi »Opravila«, »Zgodovina« in »Odjava« ter okvirjem za kodo; pod njim naslov »Skeniraj kodo na paketu«, navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. **Pokriva:** US-01, US-03, US-05, US-07
+Bež polje z imenom uporabnika (krepko) in ikono menija. Tap na ikono v animaciji razpre gumbe »Opravila«, »Zgodovina« in »Odjava« na levo, ponovni tap jih skrije. Pod tem je okvir za kodo; pod njim naslov »Skeniraj kodo na paketu«, navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. **Pokriva:** US-01, US-03, US-05, US-07
 
 #### Skener
 
@@ -903,4 +903,4 @@ stateDiagram-v2
 | 0.9 | 17. 12. 2026 | Aplikacija: podatki o paketu s strežnika, več korakov, zaključek opravila, obvestilo o potekli prijavi; nova oblika kode `"v":2` in nove testne kode; scenarij za staro nalepko; nova posnetka zaslonov |
 | 0.10 | 17. 12. 2026 | Aplikacija: zaslon Zgodovina, s tem je 2. faza narejena; scenarij za zgodovino brez povezave |
 | 0.11 | 19. 12. 2026 | Strežnik in aplikacija: zaslon Opravila, s tem je 3. faza narejena; scenariji za opravila brez povezave, opravilo brez roka in prazen seznam |
-| 0.12 | 19. 12. 2026 | Nova podoba aplikacije (bež polje, pisavi Geist, zgodovina in opravila na tirnici po dnevih, ikona), posnetki zaslonov in kontrast po novi paleti; `packageId` zavrne `v` in `id` napačnega tipa ter `.` in `..`; strežnik ne razkriva ogrodja v glavi `X-Powered-By` |
+| 0.12 | 19. 12. 2026 | Nova podoba aplikacije (bež polje, meni za Opravila, Zgodovino in Odjavo, pisavi Geist, zgodovina in opravila na tirnici po dnevih, ikona), posnetki zaslonov in kontrast po novi paleti; `packageId` zavrne `v` in `id` napačnega tipa ter `.` in `..`; strežnik ne razkriva ogrodja v glavi `X-Powered-By` |
