@@ -42,6 +42,6 @@ Aplikacija brez njega ne deluje. Potrebuješ [Node.js](https://nodejs.org/) 22 a
    npm start
    ```
 
-`npm run seed` **izbriše vse podatke** v bazi `qscan` in vpiše testne. Testna uporabnika sta `ana` in `marko`, geslo obeh je `qscan-demo`.
+`npm run seed` **izbriše vse podatke** v bazi `qscan` in vpiše testne. Testna uporabnika sta `ana` in `marko`, geslo obeh je `qscan-demo`. Roki opravil se štejejo od zagona te skripte, zato prvo opravilo na seznamu na začetku že zamuja.
 
 `npm test` uporablja ločeno bazo `qscan_test`.

@@ -57,7 +57,9 @@ class QScanRepository(private val prefs: SharedPreferences) {
     suspend fun complete(scanId: Int, taskId: Int): Answer<Scan> =
         ask({ readAnswer(it, scanId) }) { post("$server/tasks/$taskId/complete", JSONObject().put("scanId", scanId), it) }
 
-    suspend fun history(): Answer<List<PastScan>> = ask(::readHistory) { get("$server/scans", it) }
+    suspend fun history(): Answer<List<PastScan>> = ask({ readList(it, ::readScans) }) { get("$server/scans", it) }
+
+    suspend fun tasks(): Answer<List<OpenTask>> = ask({ readList(it, ::readTasks) }) { get("$server/tasks", it) }
 
     private suspend fun <T> ask(read: (body: String) -> Answer<T>, call: suspend (token: String?) -> Response): Answer<T> = try {
         val answer = read(call(prefs.getString("token", null)).body)
@@ -99,11 +101,11 @@ fun readAnswer(body: String, scanId: Int? = null): Answer<Scan> {
     return Answer(Scan(scanId ?: json.getInt("scanId"), readPackage(json.getJSONObject("package"))), error)
 }
 
-/** Reads the answer to a request for the scan history. Throws [JSONException] when it is not from a QScan server. */
-fun readHistory(body: String): Answer<List<PastScan>> = when (val json = JSONTokener(body).nextValue()) {
-    is JSONArray -> Answer(readScans(json), null)
+/** Reads the answer to a request for a list, using [read] for its items. Throws [JSONException] when it is not from a QScan server. */
+fun <T> readList(body: String, read: (JSONArray) -> List<T>): Answer<List<T>> = when (val json = JSONTokener(body).nextValue()) {
+    is JSONArray -> Answer(read(json), null)
     is JSONObject -> Answer(null, errorMessage(json))
-    else -> throw JSONException("not a list of scans")
+    else -> throw JSONException("not a list")
 }
 
 private fun errorMessage(json: JSONObject): Int = when (json.optString("error")) {

@@ -46,6 +46,7 @@ fun ScanScreen(
     error: String?,
     loading: Boolean,
     onScan: () -> Unit,
+    onTasks: () -> Unit,
     onHistory: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -55,10 +56,13 @@ fun ScanScreen(
             .safeDrawingPadding()
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        // The buttons move below the name when large text leaves no room beside it.
+        // The buttons move below the name, and then below each other, when large text leaves no room.
         FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
             Text(userName, style = MaterialTheme.typography.titleMedium)
-            Row {
+            FlowRow {
+                TextButton(onClick = onTasks, enabled = !loading, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.tasks), style = MaterialTheme.typography.titleSmall)
+                }
                 TextButton(onClick = onHistory, enabled = !loading, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.history), style = MaterialTheme.typography.titleSmall)
                 }
@@ -145,4 +149,4 @@ internal fun ViewfinderMark(color: Color) {
 
 @Preview(showSystemUi = true)
 @Composable
-private fun ScanPreview() = QScanTheme { Surface { ScanScreen("Ana Kovač", stringResource(R.string.error_invalid), false, {}, {}, {}) } }
+private fun ScanPreview() = QScanTheme { Surface { ScanScreen("Ana Kovač", stringResource(R.string.error_invalid), false, {}, {}, {}, {}) } }

@@ -21,6 +21,7 @@ import com.emp.qscan.ui.LoginScreen
 import com.emp.qscan.ui.PackageScreen
 import com.emp.qscan.ui.ScanScreen
 import com.emp.qscan.ui.ScannerScreen
+import com.emp.qscan.ui.TasksScreen
 import com.emp.qscan.ui.theme.QScanTheme
 
 class MainActivity : ComponentActivity() {
@@ -64,11 +65,13 @@ private fun QScanApp(userName: String, model: QScanViewModel) {
             onCancel = { model.closeScanner() },
         )
         model.showingHistory -> HistoryScreen(model.history, model.error, onBack = model::backToStart, onRetry = model::openHistory)
+        model.showingTasks -> TasksScreen(model.tasks, model.error, onBack = model::backToStart, onRetry = model::openTasks)
         scan == null -> ScanScreen(
             userName,
             model.error,
             model.busy,
             onScan = { camera.launch(Manifest.permission.CAMERA) },
+            onTasks = model::openTasks,
             onHistory = model::openHistory,
             onLogout = model::logout,
         )

@@ -5,9 +5,9 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
-| **Različica dokumenta** | 0.10, 17. 12. 2026 |
+| **Različica dokumenta** | 0.11, 19. 12. 2026 |
 
-> **Stanje:** 1. in 2. faza sta narejeni in preverjeni na emulatorju, na telefonu še ne. Deli z oznako **3. faza** opisujejo načrt in še niso narejeni. Delov z oznako **1. faza**, ki jih je 2. faza zamenjala, aplikacija ne uporablja več. Stanje po zgodbah je v poglavju 9.
+> **Stanje:** Vse tri faze so narejene in preverjene na emulatorju, na telefonu še ne. Delov z oznako **1. faza**, ki jih je 2. faza zamenjala, aplikacija ne uporablja več. Stanje po zgodbah je v poglavju 9.
 
 ---
 
@@ -330,6 +330,12 @@ Scenario: zgodovina brez povezave
   Then se izpiše »Strežnik ni dosegljiv. Preveri povezavo in poskusi znova.«
   And gumb »Poskusi znova« zgodovino naloži znova
 
+Scenario: opravila brez povezave
+  Given telefon nima povezave s strežnikom
+  When skladiščnik odpre »Opravila«
+  Then se izpiše »Strežnik ni dosegljiv. Preveri povezavo in poskusi znova.«
+  And gumb »Poskusi znova« seznam naloži znova
+
 Scenario: strežnik javi napako
   Given na vpisanem naslovu odgovori strežnik z napako ali drug program
   When aplikacija pokliče strežnik
@@ -353,9 +359,19 @@ Scenario: zamujeno opravilo
   Given rok opravila je potekel
   When skladiščnik odpre »Opravila«
   Then je ob roku izpisano »Zamuja«
+
+Scenario: opravilo brez roka
+  Given opravilo nima roka
+  When skladiščnik odpre »Opravila«
+  Then je pri opravilu izpisano »Brez roka«
+
+Scenario: prazen seznam
+  Given skladiščnika ne čaka nobeno opravilo
+  When odpre »Opravila«
+  Then se izpiše »Ni odprtih opravil.«
 ```
 
-Opravilo se zaključi samo s skeniranjem paketa, ne s seznama.
+Opravilo se zaključi samo s skeniranjem paketa, ne s seznama. Rok je v časovnem pasu telefona. Seznam in oznaka »Zamuja« se osvežita, ko skladiščnik zaslon znova odpre.
 
 ### Won't (zavestno izpuščeno)
 
@@ -427,7 +443,7 @@ flowchart LR
     P -->|Nazaj| S
     S -->|Zgodovina| Z[Zgodovina]
     Z -->|Nazaj| S
-    S -->|Opravila, 3. faza| O[Opravila]
+    S -->|Opravila| O[Opravila]
     O -->|Nazaj| S
 ```
 
@@ -435,13 +451,11 @@ Potekla prijava odpre zaslon Prijava z vsakega zaslona, ki kliče strežnik.
 
 ### 4.2 Zasloni
 
-Posnetek zaslona Opravila dodava, če bo narejen.
-
 #### Začetni zaslon
 
 ![Začetni zaslon z obvestilom o napaki](img/zacetni-zaslon.png)
 
-Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. Zgoraj so ime uporabnika ter gumba »Zgodovina« in »Odjava«, v 3. fazi še gumb »Opravila«. **Pokriva:** US-01, US-03, US-05, US-07
+Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. Zgoraj so ime uporabnika ter gumbi »Opravila«, »Zgodovina« in »Odjava«. **Pokriva:** US-01, US-03, US-05, US-07
 
 #### Skener
 
@@ -469,7 +483,9 @@ Zadnjih 50 lastnih skeniranj, najnovejše na vrhu: številka paketa, datum in ur
 
 #### Opravila (3. faza)
 
-Odprta opravila po roku: številka paketa, opravilo, lokacija, rok in oznaka »Zamuja«. **Pokriva:** US-08
+![Seznam opravil, prvo zamuja](img/opravila.png)
+
+Odprta opravila po roku: številka paketa, opravilo, lokacija, rok in oznaka »Zamuja«. **Pokriva:** US-07, US-08
 
 ---
 
@@ -852,8 +868,8 @@ stateDiagram-v2
 | US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), `QScanRepositoryTest`, `server/test/server.test.js`, emulator | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
 | US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
 | US-06 | Must | Zgodovina | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
-| US-07 | Must | Prijava, Začetni, Paket, Zgodovina | `QScanRepositoryTest`, ročni test brez povezave in z izgubljenim odgovorom | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
-| US-08 | Could | Opravila | test strežnika, ročni test | načrtovano, 3. faza |
+| US-07 | Must | Prijava, Začetni, Paket, Zgodovina, Opravila | `QScanRepositoryTest`, ročni test brez povezave in z izgubljenim odgovorom | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
+| US-08 | Could | Opravila | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 3. faza narejena: preverjeno na emulatorju, na telefonu ne |
 
 ### 9.1 Vrstni red izvedbe
 
@@ -865,7 +881,7 @@ stateDiagram-v2
 | 4 | Strežnik | skeniranje, zaključek opravila, zgodovina: narejeno | US-02, US-03, US-04, US-06 |
 | 5 | Aplikacija | paket s strežnika, več korakov, nova oblika kode in testne kode: narejeno | US-02, US-03, US-04, US-07 |
 | 6 | Aplikacija | zgodovina: narejeno | US-06 |
-| 7 | Oboje | seznam opravil, če ostane čas | US-08 |
+| 7 | Oboje | seznam opravil: narejeno | US-08 |
 | 8 | Oboje | preverjanje na telefonu, posnetki zaslonov, končna specifikacija | vse |
 
 ---
@@ -884,3 +900,4 @@ stateDiagram-v2
 | 0.8 | 13. 12. 2026 | Strežnik: skeniranje paketa, zaključevanje opravil in zgodovina; aplikacija teh poti še ne uporablja |
 | 0.9 | 17. 12. 2026 | Aplikacija: podatki o paketu s strežnika, več korakov, zaključek opravila, obvestilo o potekli prijavi; nova oblika kode `"v":2` in nove testne kode; scenarij za staro nalepko; nova posnetka zaslonov |
 | 0.10 | 17. 12. 2026 | Aplikacija: zaslon Zgodovina, s tem je 2. faza narejena; scenarij za zgodovino brez povezave |
+| 0.11 | 19. 12. 2026 | Strežnik in aplikacija: zaslon Opravila, s tem je 3. faza narejena; scenariji za opravila brez povezave, opravilo brez roka in prazen seznam |

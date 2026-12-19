@@ -19,14 +19,17 @@ try {
     ['PKG-000123', '2026-11-26', 'Krhko, ne zlagaj.'],
     ['PKG-000130', '2026-11-27', null],
   ])
-  await db.batch('INSERT INTO tasks (package_id, step, type, location) VALUES (?, ?, ?, ?)', [
-    ['PKG-000121', 1, 'INSPECT', 'Prevzem B'],
-    ['PKG-000121', 2, 'MOVE', 'B-01-4'],
-    ['PKG-000123', 1, 'INSPECT', 'Prevzem B'],
-    ['PKG-000123', 2, 'MOVE', 'A-03-2'],
-    ['PKG-000123', 3, 'SHIP', 'Rampa 2'],
-    ['PKG-000130', 1, 'SHIP', 'Rampa 2'],
-  ])
+  // Due times count from the seeding, so the first task is always late in a demo. No hours means no due time.
+  await db.batch(
+    `INSERT INTO tasks (package_id, step, type, location, due_at, assigned_to)
+     VALUES (?, ?, ?, ?, UTC_TIMESTAMP() + INTERVAL ? HOUR, (SELECT id FROM users WHERE username = ?))`, [
+      ['PKG-000121', 1, 'INSPECT', 'Prevzem B', -1, null],
+      ['PKG-000121', 2, 'MOVE', 'B-01-4', 4, null],
+      ['PKG-000123', 1, 'INSPECT', 'Prevzem B', -24, 'marko'],
+      ['PKG-000123', 2, 'MOVE', 'A-03-2', 2, 'marko'],
+      ['PKG-000123', 3, 'SHIP', 'Rampa 2', 26, 'marko'],
+      ['PKG-000130', 1, 'SHIP', 'Rampa 2', null, null],
+    ])
 
   // Marko has already inspected PKG-000123, so it opens at step 2 of 3.
   const { insertId } = await db.query(
