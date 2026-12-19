@@ -116,6 +116,18 @@ app.get('/scans', async (req, res) => {
   res.json(scans)
 })
 
+// Only the next open task of each package, because the others cannot be done yet.
+// shortcut: the whole list in one answer, fine for a demo warehouse; add paging when there are hundreds of open tasks
+app.get('/tasks', async (req, res) => {
+  res.json(await pool.query(
+    `SELECT t.id, t.package_id AS packageId, t.step, t.type, t.location,
+       DATE_FORMAT(t.due_at, '%Y-%m-%dT%H:%i:%sZ') AS dueAt
+     FROM tasks t
+     WHERE (t.assigned_to IS NULL OR t.assigned_to = ?)
+       AND t.step = (SELECT MIN(step) FROM tasks WHERE package_id = t.package_id AND completed_at IS NULL)
+     ORDER BY t.due_at IS NULL, t.due_at, t.id`, [req.session.user_id]))
+})
+
 app.use((req, res) => res.status(404).json({ error: 'not_found' }))
 
 app.use((err, req, res, next) => {

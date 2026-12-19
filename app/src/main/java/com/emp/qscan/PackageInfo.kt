@@ -33,6 +33,9 @@ data class PastScan(val id: Int, val packageId: String, val scannedAt: Date, val
 
 data class CompletedTask(val type: TaskType, val location: String?)
 
+/** A task that is next on its package and waits for the user. [dueAt] is null when it has no due time. */
+data class OpenTask(val packageId: String, val type: TaskType, val location: String?, val dueAt: Date?)
+
 private val ISO_DATE = Regex("""\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])""")
 
 /** Reads a package from a server answer. Throws [JSONException] when it is not what docs/SPECIFIKACIJA.md, 7.2 promises. */
@@ -47,17 +50,23 @@ fun readPackage(json: JSONObject) = PackageInfo(
 )
 
 /** Reads the scan history from a server answer. Throws [JSONException] like [readPackage]. */
-fun readScans(json: JSONArray): List<PastScan> {
-    val time = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
-    return json.objects().map { scan ->
-        PastScan(
-            id = scan.getInt("id"),
-            packageId = scan.getString("packageId"),
-            scannedAt = scan.getString("scannedAt").let { time.parse(it, ParsePosition(0)) ?: throw JSONException("scannedAt: $it") },
-            completed = scan.getJSONArray("completed").objects().map { CompletedTask(it.taskType(), it.text("location")) },
-        )
-    }
+fun readScans(json: JSONArray): List<PastScan> = json.objects().map { scan ->
+    PastScan(
+        id = scan.getInt("id"),
+        packageId = scan.getString("packageId"),
+        scannedAt = utcTime(scan.getString("scannedAt")),
+        completed = scan.getJSONArray("completed").objects().map { CompletedTask(it.taskType(), it.text("location")) },
+    )
 }
+
+/** Reads the task list from a server answer. Throws [JSONException] like [readPackage]. */
+fun readTasks(json: JSONArray): List<OpenTask> = json.objects().map {
+    OpenTask(it.getString("packageId"), it.taskType(), it.text("location"), it.text("dueAt")?.let(::utcTime))
+}
+
+private fun utcTime(text: String): Date =
+    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        .parse(text, ParsePosition(0)) ?: throw JSONException("time: $text")
 
 private fun JSONArray.objects() = List(length(), ::getJSONObject)
 

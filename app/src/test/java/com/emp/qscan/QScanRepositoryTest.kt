@@ -44,10 +44,11 @@ class QScanRepositoryTest {
 
     @Test
     fun readsTheHistory() {
-        val answer = readHistory(
+        val answer = readList(
             """[{"id":57,"packageId":"PKG-1","scannedAt":"2026-12-20T09:15:00Z","completed":[
                 {"step":2,"type":"MOVE","location":"A-03-2"},{"step":3,"type":"SHIP","location":null}]},
                 {"id":56,"packageId":"PKG-2","scannedAt":"1970-01-01T00:00:01Z","completed":[]}]""",
+            ::readScans,
         )
         assertEquals(
             listOf(
@@ -57,11 +58,26 @@ class QScanRepositoryTest {
             answer.value,
         )
         assertNull(answer.error)
-        assertEquals(Answer(emptyList<PastScan>(), null), readHistory("[]"))
-        assertEquals(Answer(null, R.string.error_expired), readHistory("""{"error":"unauthorized"}"""))
-        assertEquals(Answer(null, R.string.error_server), readHistory("{}"))
+        assertEquals(Answer(emptyList<PastScan>(), null), readList("[]", ::readScans))
+        assertEquals(Answer(null, R.string.error_expired), readList("""{"error":"unauthorized"}""", ::readScans))
+        assertEquals(Answer(null, R.string.error_server), readList("{}", ::readScans))
         listOf("", "<html>", "[1]", """[{"id":1,"packageId":"PKG-1","scannedAt":"danes","completed":[]}]""")
-            .forEach { assertThrows(it, JSONException::class.java) { readHistory(it) } }
+            .forEach { assertThrows(it, JSONException::class.java) { readList(it, ::readScans) } }
+    }
+
+    @Test
+    fun readsTheTaskList() {
+        val answer = readList(
+            """[{"id":13,"packageId":"PKG-1","step":3,"type":"SHIP","location":"Rampa 2","dueAt":"2026-12-20T09:15:00Z"},
+                {"id":14,"packageId":"PKG-2","step":1,"type":"INSPECT","location":null,"dueAt":null}]""",
+            ::readTasks,
+        )
+        assertEquals(
+            Answer(listOf(OpenTask("PKG-1", TaskType.SHIP, "Rampa 2", Date(1_797_758_100_000)), OpenTask("PKG-2", TaskType.INSPECT, null, null)), null),
+            answer,
+        )
+        listOf("""[{"packageId":"PKG-1","type":"CARRY","location":null,"dueAt":null}]""", """[{"packageId":"PKG-1","type":"SHIP","location":null,"dueAt":"jutri"}]""")
+            .forEach { assertThrows(it, JSONException::class.java) { readList(it, ::readTasks) } }
     }
 
     @Test

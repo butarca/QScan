@@ -41,9 +41,14 @@ class QScanViewModel(private val app: Application, private val saved: SavedState
     /** Null until the server has sent it. */
     var history by mutableStateOf<List<PastScan>?>(null)
         private set
+    var showingTasks by mutableStateOf(false)
+        private set
+    /** Null until the server has sent it. */
+    var tasks by mutableStateOf<List<OpenTask>?>(null)
+        private set
     var error by mutableStateOf<String?>(null)
         private set
-    /** Waiting for the server to open a package, complete a task or send the history. */
+    /** Waiting for the server to open a package, complete a task or send a list. */
     var busy by mutableStateOf(false)
         private set
 
@@ -103,12 +108,20 @@ class QScanViewModel(private val app: Application, private val saved: SavedState
         ask({ repository.history() }) { history = it.value }
     }
 
+    /** Also used to try again after an error. */
+    fun openTasks() {
+        showingTasks = true
+        ask({ repository.tasks() }) { tasks = it.value }
+    }
+
     fun backToStart() {
         request?.cancel()
         busy = false
         scan = null
         showingHistory = false
         history = null
+        showingTasks = false
+        tasks = null
         error = null
     }
 

@@ -151,6 +151,38 @@ test('history returns only the latest 50 own scans and completed tasks', async (
   assert.ok(latest.every((s, i) => i === 0 || latest[i - 1].id > s.id))
 })
 
+test('the task list has the next open task of each own or unassigned package, earliest due first', async () => {
+  const { body: { token: ana } } = await login('ana', 'qscan-demo')
+  const { body: { token: marko } } = await login('marko', 'qscan-demo')
+  assert.equal((await get('/tasks')).status, 401)
+  const [{ id: markoId }] = await pool.query("SELECT id FROM users WHERE username = 'marko'")
+  await pool.query("INSERT INTO packages (id) VALUES ('T-1'), ('T-2'), ('T-3'), ('T-4')")
+  const { insertId: scanId } = await pool.query(
+    "INSERT INTO scans (package_id, user_id, scanned_at) VALUES ('T-1', ?, UTC_TIMESTAMP())", [markoId])
+  await pool.batch(
+    'INSERT INTO tasks (package_id, step, type, due_at, assigned_to, completed_at, completed_scan_id) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+      ['T-1', 1, 'SHIP', '2026-01-02 10:00:00', null, '2026-01-01 00:00:00', scanId], // completed
+      ['T-1', 2, 'SHIP', '2026-01-01 08:00:00', null, null, null],
+      ['T-1', 3, 'SHIP', '2025-01-01 00:00:00', null, null, null], // earliest, but not next
+      ['T-2', 1, 'SHIP', null, null, null, null],
+      ['T-3', 1, 'SHIP', '2026-01-01 07:00:00', markoId, null, null],
+      ['T-4', 1, 'SHIP', '2026-01-01 09:00:00', null, null, null],
+    ])
+
+  const ours = async token => {
+    const { status, body } = await get('/tasks', token)
+    assert.equal(status, 200)
+    const due = body.map(t => t.dueAt)
+    assert.deepEqual(due, [...due.filter(Boolean).sort(), ...due.filter(d => d === null)])
+    return body.filter(t => t.packageId.startsWith('T-'))
+  }
+  const anaTasks = await ours(ana)
+  assert.deepEqual(anaTasks.map(t => t.packageId), ['T-1', 'T-4', 'T-2'])
+  assert.deepEqual(anaTasks[0], { id: anaTasks[0].id, packageId: 'T-1', step: 2, type: 'SHIP', location: null, dueAt: '2026-01-01T08:00:00Z' })
+  assert.equal(anaTasks[2].dueAt, null)
+  assert.deepEqual((await ours(marko)).map(t => t.packageId), ['T-3', 'T-1', 'T-4', 'T-2'])
+})
+
 test('passwords are stored only as salted hashes', async () => {
   const rows = await pool.query('SELECT password_hash FROM users')
   assert.equal(new Set(rows.map(row => row.password_hash)).size, 2) // same password, different salt
