@@ -13,6 +13,7 @@ const isText = value => typeof value === 'string' && value !== ''
 // Checked when the username does not exist, so the response time does not reveal which usernames do.
 const noUserHash = await hashPassword(randomBytes(16))
 
+app.disable('x-powered-by') // do not tell strangers which framework runs here
 app.use(express.json())
 
 // shortcut: no limit on login attempts, add one before the server is reachable outside the local network

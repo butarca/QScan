@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,10 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +40,11 @@ import androidx.compose.ui.unit.dp
 import com.emp.qscan.R
 import com.emp.qscan.ui.theme.QScanTheme
 
+// No side padding, so the last label ends on the screen margin.
+private val EdgePadding = PaddingValues(vertical = 8.dp)
+
+private val OnField @Composable get() = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+
 @Composable
 fun ScanScreen(
     userName: String,
@@ -50,47 +55,42 @@ fun ScanScreen(
     onHistory: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-    ) {
-        // The buttons move below the name, and then below each other, when large text leaves no room.
-        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(userName, style = MaterialTheme.typography.titleMedium)
-            FlowRow {
-                TextButton(onClick = onTasks, enabled = !loading, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.tasks), style = MaterialTheme.typography.titleSmall)
-                }
-                TextButton(onClick = onHistory, enabled = !loading, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.history), style = MaterialTheme.typography.titleSmall)
-                }
-                TextButton(onClick = onLogout, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.logout), style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.fillMaxSize().belowHero()) {
+        HeroField(Modifier.weight(1f)) {
+            // The buttons move below the name, and then below each other, when large text leaves no room.
+            FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(userName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 16.dp))
+                // Gap so a gloved thumb aimed at Zgodovina does not hit Odjava.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TextButton(onClick = onTasks, enabled = !loading, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.tasks), style = MaterialTheme.typography.titleSmall)
+                    }
+                    TextButton(onClick = onHistory, enabled = !loading, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.history), style = MaterialTheme.typography.titleSmall)
+                    }
+                    TextButton(onClick = onLogout, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.logout), style = MaterialTheme.typography.titleSmall)
+                    }
                 }
             }
+            // The viewfinder is the whole point of the screen, so it takes the space and the title sits by the thumb.
+            // Clipped because the frame ignores the box when large text leaves it no height.
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+                ViewfinderMark(MaterialTheme.colorScheme.onSecondaryContainer, share = 0.7f)
+            }
+            CappedFontScale { Text(stringResource(R.string.scan_title), style = MaterialTheme.typography.displaySmall) }
+            Spacer(Modifier.height(32.dp))
         }
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.scan_title), style = MaterialTheme.typography.displaySmall)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            stringResource(R.string.scan_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // Clipped because the frame ignores the box when large text leaves it no height.
-        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
-            ViewfinderMark(MaterialTheme.colorScheme.outlineVariant)
-        }
-        if (error != null) ErrorMessage(error)
-        Button(
-            onClick = onScan,
-            enabled = !loading,
-            shape = MaterialTheme.shapes.small,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        ) {
+        Column(Modifier.gutter()) {
+            Spacer(Modifier.height(16.dp))
             Text(
+                stringResource(R.string.scan_body),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            if (error != null) ErrorMessage(error)
+            PrimaryButton(
                 stringResource(
                     when {
                         loading -> R.string.scan_loading
@@ -98,7 +98,9 @@ fun ScanScreen(
                         else -> R.string.scan_button
                     },
                 ),
-                style = MaterialTheme.typography.titleMedium,
+                onClick = onScan,
+                enabled = !loading,
+                modifier = Modifier.padding(bottom = 8.dp),
             )
         }
     }
@@ -125,11 +127,11 @@ internal const val VIEWFINDER_SHARE = 0.55f
 
 /** Four corner brackets: the shape of a QR viewfinder without a fake camera feed. */
 @Composable
-internal fun ViewfinderMark(color: Color) {
+internal fun ViewfinderMark(color: Color, share: Float = VIEWFINDER_SHARE) {
     Box(
         Modifier
             // Square that fits both ways, so it is not clipped in landscape.
-            .fillMaxSize(VIEWFINDER_SHARE)
+            .fillMaxSize(share)
             .wrapContentSize()
             .aspectRatio(1f)
             .drawBehind {

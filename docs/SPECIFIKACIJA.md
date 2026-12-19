@@ -5,7 +5,7 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
-| **Različica dokumenta** | 0.11, 19. 12. 2026 |
+| **Različica dokumenta** | 0.12, 19. 12. 2026 |
 
 > **Stanje:** Vse tri faze so narejene in preverjene na emulatorju, na telefonu še ne. Delov z oznako **1. faza**, ki jih je 2. faza zamenjala, aplikacija ne uporablja več. Stanje po zgodbah je v poglavju 9.
 
@@ -388,8 +388,8 @@ Opravilo se zaključi samo s skeniranjem paketa, ne s seznama. Rok je v časovne
 | Oznaka | Kategorija | Zahteva | Kako preverimo |
 |---|---|---|---|
 | NFR-01 | Zmogljivost | Zaslon paketa se prikaže v manj kot 1 s po skeniranju na emulatorju z Androidom 15 (API 35). | Merjenje od zaprtja skenerja do prikaza zaslona. V 2. fazi s strežnikom v istem omrežju. |
-| NFR-02 | Dostopnost | Vse dotikalne površine so velike vsaj 48 × 48 dp, glavna gumba 56 dp. | Pregled v Layout Inspectorju. |
-| NFR-03 | Dostopnost | Kontrast besedila je vsaj 4,5 : 1 v svetli in temni temi. | Izračun za vse barvne pare teme (najnižji je 5,04 : 1). |
+| NFR-02 | Dostopnost | Vse dotikalne površine so velike vsaj 48 × 48 dp, glavni gumb 64 dp. | Pregled v Layout Inspectorju. |
+| NFR-03 | Dostopnost | Kontrast besedila je vsaj 4,5 : 1 v svetli in temni temi. | Izračun za vse barvne pare teme (najnižji je 5,59 : 1). |
 | NFR-04 | Združljivost | Android 7.0 (API 24) ali novejši s kamero. | `minSdk = 24` v `app/build.gradle.kts`. |
 | NFR-05 | Varnost (MASVS-CODE) | Neveljavna vsebina kode nikoli ne odpre zaslona paketa. | `PackageParserTest`, testni kodi 04 in 05. |
 | NFR-06 | Varnost (MASVS-PLATFORM) | Od uporabnika zahteva samo dovoljenje `CAMERA`, in to šele ob prvem skeniranju. | Pregled `AndroidManifest.xml`, ročni test. |
@@ -451,41 +451,43 @@ Potekla prijava odpre zaslon Prijava z vsakega zaslona, ki kliče strežnik.
 
 ### 4.2 Zasloni
 
+Barve so Noctua (bež in rjava) v svetli in temni temi, pisavi Geist in Geist Mono. Zgornji del zaslonov Prijava, Začetni zaslon in Paket je ravno bež polje (v temni temi temno rjavo), ikona aplikacije je škatla s QR-kodo.
+
 #### Začetni zaslon
 
 ![Začetni zaslon z obvestilom o napaki](img/zacetni-zaslon.png)
 
-Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. Zgoraj so ime uporabnika ter gumbi »Opravila«, »Zgodovina« in »Odjava«. **Pokriva:** US-01, US-03, US-05, US-07
+Bež polje z imenom uporabnika, gumbi »Opravila«, »Zgodovina« in »Odjava« ter okvirjem za kodo; pod njim naslov »Skeniraj kodo na paketu«, navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. **Pokriva:** US-01, US-03, US-05, US-07
 
 #### Skener
 
 ![Zaslon s kamero](img/skener.png)
 
-Slika s kamere v živo, okvir za kodo in gumb »Nazaj«. Ko v okvirju prepozna QR-kodo, se sam zapre; pravkar opravljeni paket preskoči in to izpiše. **Pokriva:** US-01, US-04
+Slika s kamere v živo, okvir za kodo in rjav gumb »← Nazaj«, ki je viden na vsaki sliki. Ko v okvirju prepozna QR-kodo, se sam zapre; pravkar opravljeni paket preskoči in to izpiše. **Pokriva:** US-01, US-04
 
 #### Paket
 
 ![Zaslon paketa](img/paket.png)
 
-Od zgoraj navzdol: gumb »Nazaj«, številka paketa, »Korak 2 od 3«, opravilo z navodilom (npr. »Premik: premakni paket na navedeno lokacijo.«), lokacija, datum, opomba in spodaj gumb. Ta se glasi »Opravljeno, naslednji korak«, pri zadnjem opravilu »Opravljeno, skeniraj naslednjega«, med čakanjem na strežnik »Shranjevanje …«. Obvestilo o napaki je nad gumbom. **Pokriva:** US-02, US-04, US-07
+Bež polje: gumb »Nazaj«, številka paketa, kvadratki in »Korak 2 od 3«, opravilo z navodilom (npr. »Premik: premakni paket na navedeno lokacijo.«) in lokacija na rjavi oznaki. Pod njim datum, opomba in spodaj gumb. Ta se glasi »Opravljeno, naslednji korak«, pri zadnjem opravilu »Opravljeno, skeniraj naslednjega«, med čakanjem na strežnik »Shranjevanje …«. Obvestilo o napaki je nad gumbom. **Pokriva:** US-02, US-04, US-07
 
 #### Prijava (2. faza)
 
 ![Zaslon za prijavo z obvestilom o napaki](img/prijava.png)
 
-Polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«, ki deluje, ko so izpolnjena vsa polja. Za naslov zadošča npr. `192.168.1.20`; aplikacija sama doda `http://` in vrata 3000. Naslov si zapomni. Obvestilo o napaki je nad gumbom. **Pokriva:** US-05, US-07
+Bež polje z imenom QScan, sloganom in QR-kodo kot okrasom, nato polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«, ki deluje, ko so izpolnjena vsa polja. Za naslov zadošča npr. `192.168.1.20`; aplikacija sama doda `http://` in vrata 3000. Naslov si zapomni. Obvestilo o napaki je nad gumbom. **Pokriva:** US-05, US-07
 
 #### Zgodovina (2. faza)
 
 ![Zgodovina skeniranj](img/zgodovina.png)
 
-Zadnjih 50 lastnih skeniranj, najnovejše na vrhu: številka paketa, datum in ura, zaključena opravila. **Pokriva:** US-06, US-07
+Zadnjih 50 lastnih skeniranj, najnovejše na vrhu, po dnevih: številka paketa, ura in zaključena opravila. Poln kvadratek pomeni, da je bilo zaključeno vsaj eno opravilo, prazen, da ni bilo nobenega. **Pokriva:** US-06, US-07
 
 #### Opravila (3. faza)
 
 ![Seznam opravil, prvo zamuja](img/opravila.png)
 
-Odprta opravila po roku: številka paketa, opravilo, lokacija, rok in oznaka »Zamuja«. **Pokriva:** US-07, US-08
+Odprta opravila po roku na tirnici s kvadratki: številka paketa, opravilo, lokacija, rok in oznaka »Zamuja«. Kvadratek zamujenega opravila je poln in rdeč. **Pokriva:** US-07, US-08
 
 ---
 
@@ -838,8 +840,8 @@ stateDiagram-v2
 
 - **Vhod:** besedilo kode (`String`)
 - **Izhod:** številka paketa ali `null`
-- **Pravilo:** besedilo mora biti JSON objekt z `v` enakim `1` ali `2` in `id`, ki ima po odstranitvi presledkov na robovih od 1 do 32 znakov. Druga polja se ne preverjajo.
-- **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 3`, `id` samo s presledki ali daljši od 32 znakov → `null`.
+- **Pravilo:** besedilo mora biti JSON objekt s `v`, ki je celo število `1` ali `2` (ne niz, ne `2.9`), in `id`, ki je niz z od 1 do 32 znaki po odstranitvi presledkov na robovih; `.` in `..` nista veljavna. Druga polja se ne preverjajo.
+- **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 3`, `v` kot niz `"2"`, `id` samo s presledki, daljši od 32 znakov, število ali objekt namesto niza, `.` ali `..` → `null`.
 - **Funkcija:** `packageId`
 - **Primer:** `{"v":2,"id":"PKG-1"}` in `{"v":1,"id":"PKG-1","task":"inspect"}` → `PKG-1`.
 
@@ -901,3 +903,4 @@ stateDiagram-v2
 | 0.9 | 17. 12. 2026 | Aplikacija: podatki o paketu s strežnika, več korakov, zaključek opravila, obvestilo o potekli prijavi; nova oblika kode `"v":2` in nove testne kode; scenarij za staro nalepko; nova posnetka zaslonov |
 | 0.10 | 17. 12. 2026 | Aplikacija: zaslon Zgodovina, s tem je 2. faza narejena; scenarij za zgodovino brez povezave |
 | 0.11 | 19. 12. 2026 | Strežnik in aplikacija: zaslon Opravila, s tem je 3. faza narejena; scenariji za opravila brez povezave, opravilo brez roka in prazen seznam |
+| 0.12 | 19. 12. 2026 | Nova podoba aplikacije (bež polje, pisavi Geist, zgodovina in opravila na tirnici po dnevih, ikona), posnetki zaslonov in kontrast po novi paleti; `packageId` zavrne `v` in `id` napačnega tipa ter `.` in `..`; strežnik ne razkriva ogrodja v glavi `X-Powered-By` |

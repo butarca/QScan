@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 private val LightColors = lightColorScheme(
     primary = NoctuaBrown,
     onPrimary = BeigeLight,
+    secondaryContainer = NoctuaBeige,
+    onSecondaryContainer = BrownInk,
     background = Beige,
     onBackground = BrownInk,
     surface = Beige,
@@ -27,6 +29,8 @@ private val LightColors = lightColorScheme(
 private val DarkColors = darkColorScheme(
     primary = NoctuaTan,
     onPrimary = NightBrown,
+    secondaryContainer = NightField,
+    onSecondaryContainer = Beige,
     background = NightBrown,
     onBackground = Beige,
     surface = NightBrown,
