@@ -2,6 +2,14 @@ package com.emp.qscan.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -51,6 +59,7 @@ import com.emp.qscan.R
 import com.emp.qscan.ui.theme.CodeStyle
 import com.emp.qscan.ui.theme.QScanTheme
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LoginScreen(
     savedServer: String,
@@ -63,78 +72,110 @@ fun LoginScreen(
     // Not saveable: Android may write saved state to disk.
     var password by remember { mutableStateOf("") }
     val ready = !loggingIn && server.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
-    val submit = { if (ready) onLogin(server, username.trim(), password) }
+    val focus = LocalFocusManager.current
+    val submit = {
+        if (ready) {
+            focus.clearFocus() // Closes the keyboard, or an error message would appear behind it.
+            onLogin(server, username.trim(), password)
+        }
+    }
 
     val scroll = rememberScrollState()
-    Column(Modifier.fillMaxSize().belowHero()) {
-        // The button stays at the bottom, in reach of the thumb, and the page scrolls above it.
-        Box(Modifier.weight(1f)) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-            HeroField {
-                // The matrix is cut off by the right and top screen edges and the bottom of the field, like a code cut from a label;
-                // the name sits under it on the left. Only the bottom is clipped here, so the matrix can run under the status bar and past the margin.
-                val density = LocalDensity.current
-                val statusTop = WindowInsets.statusBars.getTop(density)
-                Box(
-                    Modifier.fillMaxWidth().height(208.dp).drawWithContent {
-                        clipRect(left = -4000f, top = -statusTop.toFloat(), right = size.width + 4000f, bottom = size.height) {
-                            this@drawWithContent.drawContent()
+    val density = LocalDensity.current
+    val statusTop = WindowInsets.statusBars.getTop(density)
+    // A phone in landscape: a lower field leaves room for the inputs.
+    val short = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+    // An input asks only for its cursor to be visible. This adds its label above and its line below,
+    // and stops it below the status bar, not under it.
+    val inputSpec = LocalBringIntoViewSpec.current
+    val pageSpec = remember(statusTop, density) {
+        val above = with(density) { 28.sp.toPx() }
+        val below = with(density) { 8.dp.toPx() }
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) =
+                super.calculateScrollDistance(offset - statusTop - above, above + size + below, containerSize - statusTop)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().belowHero()) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides pageSpec) {
+            // The button sits at the bottom, in reach of the thumb. It scrolls with the page,
+            // because above the keyboard in landscape there is only room for one input.
+            Column(Modifier.verticalScroll(scroll).heightIn(min = maxHeight), Arrangement.SpaceBetween) {
+                Column {
+                    Hero(short, statusTop)
+                    Column(Modifier.gutter()) {
+                        Spacer(Modifier.height(32.dp))
+                        Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineMedium)
+                        Spacer(Modifier.height(24.dp))
+                        // The inputs scroll sideways by the normal rule.
+                        CompositionLocalProvider(LocalBringIntoViewSpec provides inputSpec) {
+                            Input(R.string.login_username, username, { username = it }, KeyboardType.Ascii)
+                            Input(R.string.login_password, password, { password = it }, KeyboardType.Password, PasswordVisualTransformation())
+                            Input(
+                                R.string.login_server, server, { server = it }, KeyboardType.Uri,
+                                hint = R.string.login_server_hint, imeAction = ImeAction.Done, onDone = submit,
+                            )
                         }
-                    },
-                ) {
-                    ModuleMatrix(
-                        MaterialTheme.colorScheme.onSecondaryContainer,
-                        Modifier.align(Alignment.BottomStart).offset(x = 172.dp, y = (-16).dp).requiredSize(300.dp),
-                    )
-                    // The status icons are dark: the matrix only shows faintly behind them, or they cannot be read.
-                    Spacer(
-                        Modifier.align(Alignment.TopEnd)
-                            .offset(x = 24.dp, y = with(density) { -statusTop.toDp() })
-                            .size(88.dp, with(density) { statusTop.toDp() })
-                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.86f)),
-                    )
-                    CappedFontScale {
-                        Text(
-                            stringResource(R.string.login_tagline),
-                            Modifier.padding(top = 24.dp).width(140.dp),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    // The name is a logo: it keeps one size, or it would run into the matrix at large font scales.
-                    CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
-                        Text(
-                            stringResource(R.string.app_name),
-                            Modifier.align(Alignment.BottomStart).padding(bottom = 28.dp),
-                            style = CodeStyle.copy(fontSize = 46.sp, lineHeight = 52.sp),
-                            maxLines = 1,
-                        )
                     }
                 }
-            }
-            Column(Modifier.gutter()) {
-                Spacer(Modifier.height(32.dp))
-                Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(24.dp))
-                Input(R.string.login_username, username, { username = it }, KeyboardType.Ascii)
-                Input(R.string.login_password, password, { password = it }, KeyboardType.Password, PasswordVisualTransformation())
-                Input(
-                    R.string.login_server, server, { server = it }, KeyboardType.Uri,
-                    hint = R.string.login_server_hint, imeAction = ImeAction.Done, onDone = submit,
-                )
+                Column(Modifier.gutter()) {
+                    Spacer(Modifier.height(8.dp))
+                    if (error != null) ErrorMessage(stringResource(error))
+                    PrimaryButton(
+                        stringResource(if (loggingIn) R.string.login_busy else R.string.login_button),
+                        onClick = submit,
+                        enabled = ready,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
             }
         }
         // Only once the page has scrolled: at the top the matrix runs under the status bar.
-        if (scroll.value > 0) StatusBarScrim(Modifier.align(Alignment.TopStart))
-        }
-        Column(Modifier.gutter()) {
-            Spacer(Modifier.height(8.dp))
-            if (error != null) ErrorMessage(stringResource(error))
-            PrimaryButton(
-                stringResource(if (loggingIn) R.string.login_busy else R.string.login_button),
-                onClick = submit,
-                enabled = ready,
-                modifier = Modifier.padding(bottom = 8.dp),
+        if (scroll.canScrollBackward) StatusBarScrim(Modifier.align(Alignment.TopStart))
+    }
+}
+
+/** The field with the app name; [short] leaves out the tagline. */
+@Composable
+private fun Hero(short: Boolean, statusTop: Int) {
+    val density = LocalDensity.current
+    HeroField {
+        // The matrix is cut off by the right and top screen edges and the bottom of the field, like a code cut from a label;
+        // the name sits under it on the left. Only the bottom is clipped here, so the matrix can run under the status bar and past the margin.
+        Box(
+            Modifier.fillMaxWidth().height(if (short) 96.dp else 208.dp).drawWithContent {
+                clipRect(left = -4000f, top = -statusTop.toFloat(), right = size.width + 4000f, bottom = size.height) {
+                    this@drawWithContent.drawContent()
+                }
+            },
+        ) {
+            ModuleMatrix(
+                MaterialTheme.colorScheme.onSecondaryContainer,
+                Modifier.align(Alignment.BottomStart).offset(x = 172.dp, y = (-16).dp).requiredSize(300.dp),
             )
+            // The status icons are dark: the matrix only shows faintly behind them, or they cannot be read.
+            Spacer(
+                Modifier.align(Alignment.TopEnd)
+                    .offset(x = 24.dp, y = with(density) { -statusTop.toDp() })
+                    .size(88.dp, with(density) { statusTop.toDp() })
+                    .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.86f)),
+            )
+            if (!short) CappedFontScale {
+                Text(
+                    stringResource(R.string.login_tagline),
+                    Modifier.padding(top = 24.dp).width(140.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            // The name is a logo: it keeps one size, or it would run into the matrix at large font scales.
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+                Text(
+                    stringResource(R.string.app_name),
+                    Modifier.align(Alignment.BottomStart).padding(bottom = 28.dp),
+                    style = CodeStyle.copy(fontSize = 46.sp, lineHeight = 52.sp),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

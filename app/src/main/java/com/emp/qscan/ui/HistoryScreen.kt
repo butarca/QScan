@@ -18,16 +18,14 @@ import com.emp.qscan.PastScan
 import com.emp.qscan.R
 import com.emp.qscan.TaskType
 import com.emp.qscan.ui.theme.QScanTheme
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /** [scans] is null while loading and after an [error]. */
 @Composable
 fun HistoryScreen(scans: List<PastScan>?, error: String?, onBack: () -> Unit, onRetry: () -> Unit) =
     ListScreen(R.string.history, R.string.history_empty, scans, error, onBack, onRetry) { all ->
         // In the time zone of the phone, one rail for each day.
-        all.groupBy { DAY.format(it.scannedAt) }.forEach { (day, onDay) ->
+        all.groupBy { dateTime(it.scannedAt, "d. M. yyyy") }.forEach { (day, onDay) ->
             item(key = day) {
                 Text(
                     day,
@@ -36,14 +34,11 @@ fun HistoryScreen(scans: List<PastScan>?, error: String?, onBack: () -> Unit, on
                     modifier = Modifier.padding(top = 24.dp, bottom = 12.dp),
                 )
             }
-            itemsIndexed(onDay, key = { _, scan -> scan.id }) { i, scan ->
+            itemsIndexed(onDay) { i, scan ->
                 PastScanRow(scan, first = i == 0, last = i == onDay.lastIndex)
             }
         }
     }
-
-private val DAY = SimpleDateFormat("d. M. yyyy", Locale.ROOT)
-private val TIME = SimpleDateFormat("HH:mm", Locale.ROOT)
 
 @Composable
 private fun PastScanRow(scan: PastScan, first: Boolean, last: Boolean) {
@@ -52,7 +47,7 @@ private fun PastScanRow(scan: PastScan, first: Boolean, last: Boolean) {
         // The time goes under the code when large text leaves no room beside it.
         FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.SpaceBetween, Arrangement.spacedBy(2.dp)) {
             Text(scan.packageId, style = MaterialTheme.typography.titleMedium)
-            Text(TIME.format(scan.scannedAt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(dateTime(scan.scannedAt, "HH:mm"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         scan.completed.forEach { task ->
             Text(

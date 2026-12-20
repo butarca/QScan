@@ -6,7 +6,7 @@ Specifikacija: [docs/SPECIFIKACIJA.md](docs/SPECIFIKACIJA.md)
 
 ## Aplikacija
 
-Potrebuješ napravo z Androidom 7.0 ali novejšim s kamero in zagnan [strežnik](#strežnik). QR-kode bere ML Kit Barcode Scanning, model je vključen v aplikacijo.
+Potrebuješ napravo z Androidom 7.0 ali novejšim s kamero in zagnan [strežnik](#strežnik). QR-kode bere ML Kit Barcode Scanning, model je vključen v aplikacijo. Pisava je Geist, njena [licenca](app/src/main/assets/Geist-OFL.txt) (SIL OFL 1.1) je priložena.
 
 ```
 ./gradlew :app:installDebug

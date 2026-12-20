@@ -5,7 +5,7 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
-| **Različica dokumenta** | 0.13, 20. 12. 2026 |
+| **Različica dokumenta** | 0.14, 20. 12. 2026 |
 
 > **Stanje:** Vse tri faze so narejene in preverjene na emulatorju, na telefonu še ne. Delov z oznako **1. faza**, ki jih je 2. faza zamenjala, aplikacija ne uporablja več. Stanje po zgodbah je v poglavju 9.
 
@@ -468,7 +468,7 @@ Barve so Noctua (bež in rjava) v svetli in temni temi. Besedilo je v pisavi Gei
 
 ![Začetni zaslon z obvestilom o napaki](img/zacetni-zaslon.png)
 
-Bež polje z imenom uporabnika (krepko) in ikono menija. Tap na ikono v animaciji razpre gumbe »Opravila«, »Zgodovina« in »Odjava« na levo, ponovni tap jih skrije. Pod tem je okvir za kodo; pod njim naslov »Skeniraj kodo na paketu«, navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. **Pokriva:** US-01, US-03, US-05, US-06, US-07, US-08
+Bež polje z imenom uporabnika (krepko) in ikono menija. Tap na ikono v animaciji razpre gumbe »Opravila«, »Zgodovina« in »Odjava« na levo, ponovni tap jih skrije. Ikona ostane na istem mestu; če za gumbe ni prostora, se prelomijo pod ime. Pod tem je okvir za kodo; pod njim naslov »Skeniraj kodo na paketu«, navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Pri veliki pisavi se del nad obvestilom in gumbom pomika. Med čakanjem na strežnik je na gumbu »Nalaganje …«. **Pokriva:** US-01, US-03, US-05, US-06, US-07, US-08
 
 #### Skener
 
@@ -486,7 +486,7 @@ Bež polje: gumb »Nazaj«, številka paketa, kvadratki in »Korak 2 od 3«, opr
 
 ![Zaslon za prijavo z obvestilom o napaki](img/prijava.png)
 
-Bež polje z imenom QScan, sloganom in QR-kodo kot okrasom, nato polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«, ki deluje, ko so izpolnjena vsa polja. Za naslov zadošča npr. `192.168.1.20`; aplikacija sama doda `http://` in vrata 3000. Naslov si zapomni. Obvestilo o napaki je nad gumbom. **Pokriva:** US-05, US-07
+Bež polje z imenom QScan, sloganom in QR-kodo kot okrasom, nato polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«, ki deluje, ko so izpolnjena vsa polja. Za naslov zadošča npr. `192.168.1.20`; aplikacija sama doda `http://` in vrata 3000. Naslov si zapomni. Obvestilo o napaki je nad gumbom; ob prijavi se tipkovnica zapre, da ga ne prekrije. Zaslon se pomika, tako da je izbrano polje vedno nad tipkovnico. V ležeči legi je bež polje nižje in brez slogana. **Pokriva:** US-05, US-07
 
 #### Zgodovina (2. faza)
 
@@ -932,8 +932,8 @@ Opravilo s korakom 1 je takoj Naslednje. V bazi je samo `completed_at`: prazen p
 | US-02 | Must | Paket | `PackageParserTest`, `server/test/server.test.js`, emulator s kodama 02 in 06 | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
 | US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, `server/test/server.test.js`, emulator s kodama 04 in 05 ter z neznanim paketom | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
 | US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), `QScanRepositoryTest`, `server/test/server.test.js`, emulator | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
-| US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, `ScanScreenMenuTest` (Odjava v meniju), ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
-| US-06 | Must | Zgodovina | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
+| US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, `ScanScreenMenuTest` (Odjava v meniju), `SmallScreenTest` (polja nad tipkovnico, meni pri največji pisavi), ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
+| US-06 | Must | Zgodovina | `server/test/server.test.js`, `QScanRepositoryTest`, `DateTimeTest` (časovni pas), ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
 | US-07 | Must | Prijava, Začetni, Paket, Zgodovina, Opravila | `QScanRepositoryTest`, ročni test brez povezave in z izgubljenim odgovorom | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
 | US-08 | Could | Opravila | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 3. faza narejena: preverjeno na emulatorju, na telefonu ne |
 
@@ -969,3 +969,4 @@ Opravilo s korakom 1 je takoj Naslednje. V bazi je samo `completed_at`: prazen p
 | 0.11 | 19. 12. 2026 | Strežnik in aplikacija: zaslon Opravila, s tem je 3. faza narejena; scenariji za opravila brez povezave, opravilo brez roka in prazen seznam |
 | 0.12 | 19. 12. 2026 | Nova podoba aplikacije (bež polje, meni za Opravila, Zgodovino in Odjavo, pisavi Geist, zgodovina in opravila na tirnici po dnevih, ikona), posnetki zaslonov in kontrast po novi paleti; `packageId` zavrne `v` in `id` napačnega tipa ter `.` in `..`; strežnik ne razkriva ogrodja v glavi `X-Powered-By` |
 | 0.13 | 20. 12. 2026 | Pregled po predlogi in vajah: vmesnik strežnika v `openapi.yaml`, sekvenčni diagram prijave, diagram stanj opravila, zahteve MASVS-STORAGE, MASVS-NETWORK in MASVS-PRIVACY, opis gumba menija za bralnik zaslona, seznam »izven obsega« v uvodu, hramba podatkov v 6.2, zaslon Opravila v 5.3. Aplikacija: puščica gumba »Nazaj« je narisana v velikosti in debelini besedila, številka paketa na zaslonu Paket je v pisavi Geist kot v Zgodovini; novi posnetki zaslonov Skener, Paket, Zgodovina in Opravila |
+| 0.14 | 20. 12. 2026 | Popravki nove podobe: izbrano polje za prijavo je v ležeči legi vidno nad tipkovnico, meni je dosegljiv tudi na majhnem zaslonu z veliko pisavo, zgodovina sledi spremembi časovnega pasu; nova testa `SmallScreenTest` in `DateTimeTest`, licenca pisave Geist |

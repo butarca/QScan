@@ -111,5 +111,5 @@ internal fun RailRow(
     }
 }
 
-/** Date and time in the time zone of the phone. */
-internal fun dateTime(date: Date): String = SimpleDateFormat("d. M. yyyy, HH:mm", Locale.ROOT).format(date)
+/** Date and time in the time zone of the phone. The format is not kept, because it would also keep an old time zone. */
+internal fun dateTime(date: Date, pattern: String = "d. M. yyyy, HH:mm"): String = SimpleDateFormat(pattern, Locale.ROOT).format(date)
