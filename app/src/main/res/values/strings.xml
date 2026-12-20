@@ -1,13 +1,16 @@
 <resources>
     <string name="app_name">QScan</string>
+    <string name="login_tagline">Skeniraj paket. Opravi korak.</string>
     <string name="login_title">Prijava</string>
     <string name="login_username">Uporabniško ime</string>
     <string name="login_password">Geslo</string>
     <string name="login_server">Naslov strežnika</string>
-    <string name="login_server_hint">Na primer 192.168.1.20</string>
+    <string name="login_server_hint">Npr. 192.168.1.20</string>
     <string name="login_button">Prijava</string>
     <string name="login_busy">Prijavljanje …</string>
     <string name="logout">Odjava</string>
+    <string name="menu_open">Odpri meni</string>
+    <string name="menu_close">Zapri meni</string>
     <string name="history">Zgodovina</string>
     <string name="history_empty">Ni še nobenega skeniranja.</string>
     <string name="history_none_completed">Brez zaključenega opravila</string>
@@ -32,7 +35,6 @@
     <string name="error_expired">Prijava je potekla. Prijavi se znova.</string>
     <string name="error_scanner">Skener ni na voljo. Preveri kamero in poskusi znova.</string>
     <string name="error_permission">Za skeniranje je potrebno dovoljenje za kamero. Omogoči ga v nastavitvah telefona.</string>
-    <string name="package_eyebrow">PAKET</string>
     <string name="package_step">Korak %1$d od %2$d</string>
     <string name="package_all_done">Vsa opravila so zaključena.</string>
     <string name="package_date">Datum</string>

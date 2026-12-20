@@ -83,8 +83,10 @@ fun packageId(raw: String): String? {
     } catch (_: JSONException) {
         return null
     }
-    if (json.optInt("v") !in 1..2) return null
-    return json.text("id")?.takeIf { it.length <= 32 }
+    // opt* would turn "2", 2.9 or {"x":1} into a valid version or id.
+    if ((json.opt("v") as? Int) !in 1..2) return null
+    // "." and ".." would be resolved as path segments in the request URL.
+    return (json.opt("id") as? String)?.trim()?.takeIf { it.isNotEmpty() && it.length <= 32 && it != "." && it != ".." }
 }
 
 private fun JSONObject.text(key: String): String? = if (isNull(key)) null else optString(key).trim().ifEmpty { null }

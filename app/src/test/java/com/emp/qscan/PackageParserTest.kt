@@ -14,6 +14,8 @@ class PackageParserTest {
             """{"v":2,"id":"PKG-1"}""" to "PKG-1",
             """{"v":1,"id":" PKG-1 ","task":"MOVE","date":"26.11.2026"}""" to "PKG-1",
             """{"v":2,"id":"${"x".repeat(32)}"}""" to "x".repeat(32),
+            """{"v":2,"id":"a.b"}""" to "a.b",
+            """{"v":2,"id":"..."}""" to "...",
         ).forEach { (raw, id) -> assertEquals(raw, id, packageId(raw)) }
         listOf(
             "",
@@ -25,6 +27,15 @@ class PackageParserTest {
             """{"v":2,"id":null}""",
             """{"v":2,"id":"  "}""",
             """{"v":2,"id":"${"x".repeat(33)}"}""",
+            """{"v":"2","id":"PKG-1"}""",
+            """{"v":2.9,"id":"PKG-1"}""",
+            """{"v":2.0,"id":"PKG-1"}""",
+            """{"v":true,"id":"PKG-1"}""",
+            """{"v":null,"id":"PKG-1"}""",
+            """{"v":2,"id":12}""",
+            """{"v":2,"id":{"x":1}}""",
+            """{"v":2,"id":"."}""",
+            """{"v":2,"id":" .. "}""",
         ).forEach { assertNull(it, packageId(it)) }
     }
 

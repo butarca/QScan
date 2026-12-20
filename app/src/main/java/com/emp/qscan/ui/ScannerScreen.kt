@@ -138,12 +138,13 @@ fun ScannerScreen(finished: String?, onResult: (String) -> Unit, onError: () -> 
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             ViewfinderMark(Color.White)
         }
+        // A filled button, because text alone cannot be read over a white label in the camera picture.
         Button(
             onClick = onCancel,
-            shape = MaterialTheme.shapes.small,
-            modifier = Modifier.safeDrawingPadding().padding(16.dp).heightIn(min = 48.dp),
+            shape = MaterialTheme.shapes.extraSmall,
+            modifier = Modifier.safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp).heightIn(min = 48.dp),
         ) {
-            Text("← " + stringResource(R.string.back))
+            BackLabel()
         }
         if (sawFinished) {
             Surface(

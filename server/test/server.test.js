@@ -77,6 +77,11 @@ test('everything except login needs a token', async () => {
   }
 })
 
+test('answers do not name the framework', async () => {
+  const res = await fetch(`http://localhost:${server.address().port}/login`, { method: 'POST' })
+  assert.equal(res.headers.get('x-powered-by'), null)
+})
+
 test('scanning records the user and returns the next open task', async () => {
   const { body: { token } } = await login('ana', 'qscan-demo')
   const result = await post('/packages/PKG-000123/scan', { token })

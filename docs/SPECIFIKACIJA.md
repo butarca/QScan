@@ -5,7 +5,7 @@
 | **Člani** | Tilen Butara, Luka Ažman |
 | **Repozitorij** | https://github.com/butarca/QScan |
 | **Platforma in orodja** | Android, Kotlin + Jetpack Compose; strežnik Node.js + MariaDB (2. faza) |
-| **Različica dokumenta** | 0.11, 19. 12. 2026 |
+| **Različica dokumenta** | 0.13, 20. 12. 2026 |
 
 > **Stanje:** Vse tri faze so narejene in preverjene na emulatorju, na telefonu še ne. Delov z oznako **1. faza**, ki jih je 2. faza zamenjala, aplikacija ne uporablja več. Stanje po zgodbah je v poglavju 9.
 
@@ -44,7 +44,15 @@ Vloge za vnos podatkov ni. Uporabnike, pakete in opravila v bazo vpiše skripta 
 
 - seznam načrtovanih opravil z rokom.
 
-**Izven obsega:** glej [Won't](#wont-zavestno-izpuščeno).
+**Izven obsega** (v tej različici aplikacija tega ne dela):
+
+- dela brez povezave s strežnikom,
+- vnosa uporabnikov, paketov in opravil,
+- registracije in menjave gesla,
+- koledarja in obvestil o rokih,
+- skeniranja iz galerije in svetilke.
+
+Razlogi so v razdelku [Won't](#wont-zavestno-izpuščeno).
 
 ### 1.4 Slovar pojmov
 
@@ -388,8 +396,8 @@ Opravilo se zaključi samo s skeniranjem paketa, ne s seznama. Rok je v časovne
 | Oznaka | Kategorija | Zahteva | Kako preverimo |
 |---|---|---|---|
 | NFR-01 | Zmogljivost | Zaslon paketa se prikaže v manj kot 1 s po skeniranju na emulatorju z Androidom 15 (API 35). | Merjenje od zaprtja skenerja do prikaza zaslona. V 2. fazi s strežnikom v istem omrežju. |
-| NFR-02 | Dostopnost | Vse dotikalne površine so velike vsaj 48 × 48 dp, glavna gumba 56 dp. | Pregled v Layout Inspectorju. |
-| NFR-03 | Dostopnost | Kontrast besedila je vsaj 4,5 : 1 v svetli in temni temi. | Izračun za vse barvne pare teme (najnižji je 5,04 : 1). |
+| NFR-02 | Dostopnost | Vse dotikalne površine so velike vsaj 48 × 48 dp, glavni gumb 64 dp. Gumb menija ima samo ikono, zato ima za bralnik zaslona opis »Odpri meni« oziroma »Zapri meni«. | Pregled v Layout Inspectorju; `ScanScreenMenuTest` najde gumb po opisu. |
+| NFR-03 | Dostopnost | Kontrast besedila je vsaj 4,5 : 1 v svetli in temni temi. | Izračun za vse barvne pare teme (najnižji je 5,59 : 1). |
 | NFR-04 | Združljivost | Android 7.0 (API 24) ali novejši s kamero. | `minSdk = 24` v `app/build.gradle.kts`. |
 | NFR-05 | Varnost (MASVS-CODE) | Neveljavna vsebina kode nikoli ne odpre zaslona paketa. | `PackageParserTest`, testni kodi 04 in 05. |
 | NFR-06 | Varnost (MASVS-PLATFORM) | Od uporabnika zahteva samo dovoljenje `CAMERA`, in to šele ob prvem skeniranju. | Pregled `AndroidManifest.xml`, ročni test. |
@@ -399,6 +407,9 @@ Opravilo se zaključi samo s skeniranjem paketa, ne s seznama. Rok je v časovne
 | NFR-10 | Varnost (MASVS-CODE), 2. faza | Vrednosti iz zahtev gredo v SQL samo kot parametri. | Pregled kode; test z narekovajem v `id`. |
 | NFR-11 | Zanesljivost, 2. faza | Ponovljena ali sočasna zahteva opravila ne zaključi dvakrat. | Test strežnika z dvema sočasnima zahtevama. |
 | NFR-12 | Zanesljivost, 2. faza | Če strežnik ne odgovori v 5 s, aplikacija pokaže obvestilo. | `QScanRepositoryTest`; ročni test z ustavljenim strežnikom. |
+| NFR-13 | Varnost (MASVS-STORAGE), 2. faza | Aplikacija na napravi hrani samo žeton, ime uporabnika in naslov strežnika, v zasebnih SharedPreferences (`MODE_PRIVATE`). Gesla ne shrani. Ti podatki niso v varnostni kopiji in se ne prenesejo na nov telefon. | Pregled `QScanRepository`, `allowBackup="false"` v `AndroidManifest.xml` in `res/xml/data_extraction_rules.xml`. |
+| NFR-14 | Varnost (MASVS-NETWORK), 2. faza | Nešifriran HTTP dovoli samo različica debug. Različica release ga blokira. | `usesCleartextTraffic="true"` je samo v `app/src/debug/AndroidManifest.xml`. |
+| NFR-15 | Varnost (MASVS-PRIVACY), 2. faza | `GET /scans` vrne samo skeniranja prijavljenega uporabnika. | Test strežnika »history returns only the latest 50 own scans«. |
 
 ### 3.1 Osebni podatki in dovoljenja
 
@@ -410,7 +421,7 @@ Opravilo se zaključi samo s skeniranjem paketa, ne s seznama. Rok je v časovne
 - za predstavitev so v bazi samo izmišljene osebe,
 - aplikacija na napravi hrani samo žeton, ime uporabnika in naslov strežnika; varnostno kopiranje je izklopljeno (`allowBackup="false"`), prenos na nov telefon pa teh podatkov ne vključi.
 
-**Omejitev:** strežnik za predstavitev teče na prenosniku v lokalnem omrežju prek HTTP brez šifriranja, zato lahko geslo in žeton prebere, kdor prisluškuje omrežju. HTTP je dovoljen samo v različici debug. Za pravo uporabo bi bil potreben HTTPS.
+**Omejitev:** strežnik za predstavitev teče na prenosniku v lokalnem omrežju prek HTTP brez šifriranja, zato lahko geslo in žeton prebere, kdor prisluškuje omrežju. HTTP je dovoljen samo v različici debug. Za pravo uporabo bi bil potreben HTTPS. Žeton na telefonu ni šifriran z Android Keystore; pred pravo uporabo bi ga bilo treba.
 
 ---
 
@@ -451,41 +462,43 @@ Potekla prijava odpre zaslon Prijava z vsakega zaslona, ki kliče strežnik.
 
 ### 4.2 Zasloni
 
+Barve so Noctua (bež in rjava) v svetli in temni temi. Besedilo je v pisavi Geist, ime aplikacije in lokacija pa v Geist Mono. Zgornji del zaslonov Prijava, Začetni zaslon in Paket je ravno bež polje (v temni temi temno rjavo), ikona aplikacije je škatla s QR-kodo.
+
 #### Začetni zaslon
 
 ![Začetni zaslon z obvestilom o napaki](img/zacetni-zaslon.png)
 
-Navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. Zgoraj so ime uporabnika ter gumbi »Opravila«, »Zgodovina« in »Odjava«. **Pokriva:** US-01, US-03, US-05, US-07
+Bež polje z imenom uporabnika (krepko) in ikono menija. Tap na ikono v animaciji razpre gumbe »Opravila«, »Zgodovina« in »Odjava« na levo, ponovni tap jih skrije. Pod tem je okvir za kodo; pod njim naslov »Skeniraj kodo na paketu«, navodilo in gumb »Skeniraj paket«. Ob napaki se nad gumbom izpiše obvestilo, gumb se preimenuje v »Poskusi znova«. Med čakanjem na strežnik je na gumbu »Nalaganje …«. **Pokriva:** US-01, US-03, US-05, US-06, US-07, US-08
 
 #### Skener
 
 ![Zaslon s kamero](img/skener.png)
 
-Slika s kamere v živo, okvir za kodo in gumb »Nazaj«. Ko v okvirju prepozna QR-kodo, se sam zapre; pravkar opravljeni paket preskoči in to izpiše. **Pokriva:** US-01, US-04
+Slika s kamere v živo, okvir za kodo in rjav gumb »← Nazaj«, ki je viden na vsaki sliki. Ko v okvirju prepozna QR-kodo, se sam zapre; pravkar opravljeni paket preskoči in to izpiše. **Pokriva:** US-01, US-04
 
 #### Paket
 
 ![Zaslon paketa](img/paket.png)
 
-Od zgoraj navzdol: gumb »Nazaj«, številka paketa, »Korak 2 od 3«, opravilo z navodilom (npr. »Premik: premakni paket na navedeno lokacijo.«), lokacija, datum, opomba in spodaj gumb. Ta se glasi »Opravljeno, naslednji korak«, pri zadnjem opravilu »Opravljeno, skeniraj naslednjega«, med čakanjem na strežnik »Shranjevanje …«. Obvestilo o napaki je nad gumbom. **Pokriva:** US-02, US-04, US-07
+Bež polje: gumb »Nazaj«, številka paketa, kvadratki in »Korak 2 od 3«, opravilo z navodilom (npr. »Premik: premakni paket na navedeno lokacijo.«) in lokacija na rjavi oznaki. Pod njim datum, opomba in spodaj gumb. Ta se glasi »Opravljeno, naslednji korak«, pri zadnjem opravilu »Opravljeno, skeniraj naslednjega«, med čakanjem na strežnik »Shranjevanje …«. Obvestilo o napaki je nad gumbom. **Pokriva:** US-02, US-04, US-07
 
 #### Prijava (2. faza)
 
 ![Zaslon za prijavo z obvestilom o napaki](img/prijava.png)
 
-Polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«, ki deluje, ko so izpolnjena vsa polja. Za naslov zadošča npr. `192.168.1.20`; aplikacija sama doda `http://` in vrata 3000. Naslov si zapomni. Obvestilo o napaki je nad gumbom. **Pokriva:** US-05, US-07
+Bež polje z imenom QScan, sloganom in QR-kodo kot okrasom, nato polja za uporabniško ime, geslo in naslov strežnika ter gumb »Prijava«, ki deluje, ko so izpolnjena vsa polja. Za naslov zadošča npr. `192.168.1.20`; aplikacija sama doda `http://` in vrata 3000. Naslov si zapomni. Obvestilo o napaki je nad gumbom. **Pokriva:** US-05, US-07
 
 #### Zgodovina (2. faza)
 
 ![Zgodovina skeniranj](img/zgodovina.png)
 
-Zadnjih 50 lastnih skeniranj, najnovejše na vrhu: številka paketa, datum in ura, zaključena opravila. **Pokriva:** US-06, US-07
+Zadnjih 50 lastnih skeniranj, najnovejše na vrhu, po dnevih: številka paketa, ura in zaključena opravila. Poln kvadratek pomeni, da je bilo zaključeno vsaj eno opravilo, prazen, da ni bilo nobenega. **Pokriva:** US-06, US-07
 
 #### Opravila (3. faza)
 
 ![Seznam opravil, prvo zamuja](img/opravila.png)
 
-Odprta opravila po roku: številka paketa, opravilo, lokacija, rok in oznaka »Zamuja«. **Pokriva:** US-07, US-08
+Odprta opravila po roku na tirnici s kvadratki: številka paketa, opravilo, lokacija, rok in oznaka »Zamuja«. Kvadratek zamujenega opravila je poln in rdeč. **Pokriva:** US-07, US-08
 
 ---
 
@@ -509,6 +522,7 @@ flowchart LR
     APP[QScan<br/>Kotlin, Compose, CameraX] -->|okvirji / rawValue| GS[ML Kit Barcode Scanning]
     APP -->|JSON prek HTTP| API[Strežnik<br/>Node.js, Express]
     API -->|SQL| DB[(MariaDB)]
+    APP --> LDB[(SharedPreferences<br/>na napravi)]
 ```
 
 | Odločitev | Razlog |
@@ -521,7 +535,7 @@ flowchart LR
 
 ### 5.3 Plasti aplikacije
 
-Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `LoginScreen`, `ScanScreen`, `ScannerScreen`, `PackageScreen` in `HistoryScreen`, `MainActivity` izbere, kateri je prikazan.
+Aplikacija ima eno aktivnost. Zasloni so Compose funkcije `LoginScreen`, `ScanScreen`, `ScannerScreen`, `PackageScreen`, `HistoryScreen` in `TasksScreen`. Zadnja dva uporabljata skupni okvir `ListScreen`. `MainActivity` izbere, kateri zaslon je prikazan.
 
 - **`QScanViewModel`** hrani stanje: prijavljenega uporabnika, odprti paket, skeniranje, zgodovino in obvestila. Stanje preživi obračanje zaslona. Če sistem aplikacijo v ozadju zapre, ostane samo podatek, da je bil skener odprt; paket je treba znova skenirati.
 - **`QScanRepository`** kliče strežnik in hrani žeton ter naslov strežnika.
@@ -638,6 +652,8 @@ erDiagram
 
 Vsi časi v bazi in vmesniku so v UTC, aplikacija jih pokaže v času naprave.
 
+**Hramba v 2. fazi:** podatki o uporabnikih, paketih, opravilih in skeniranjih so samo na strežniku v MariaDB. Aplikacija jih ne shranjuje, ob vsakem odprtju zaslona jih naloži znova, zato konfliktov med napravo in strežnikom ni. Na napravi so samo žeton, ime uporabnika in naslov strežnika (poglavje 5.3).
+
 ---
 
 ## 7. Zunanji vmesniki
@@ -674,6 +690,8 @@ controller.setImageAnalysisAnalyzer(executor,
 | **Oblika** | JSON, UTF-8; imena polj v camelCase, časi ISO 8601 v UTC |
 | **Avtentikacija** | `Authorization: Bearer <žeton>` na vseh poteh razen `POST /login` |
 | **Številka paketa v poti** | URL-kodirana, ker lahko vsebuje poljubne znake |
+| **Omejitve** | brez omejitve števila zahtev; `GET /scans` vrne največ 50 zapisov |
+| **OpenAPI** | [`openapi.yaml`](openapi.yaml) |
 
 | Pot | Telo zahteve | Uspeh | Napake |
 |---|---|---|---|
@@ -703,7 +721,7 @@ Skupne napake: 400 `bad_request` za manjkajoče ali napačne podatke, 401 `unaut
 
 `task` je naslednje opravilo ali `null`, če so vsa zaključena. `date`, `note` in `location` so lahko `null`.
 
-**Zaključek**, `POST /tasks/12/complete` z `{"scanId":57}`, vrne `{"package": …}` v isti obliki z naslednjim opravilom. Odgovor 409 poleg kode napake vsebuje tudi `package`, da aplikacija pokaže trenutno stanje. Pravila so v poglavju 8.5.
+**Zaključek**, `POST /tasks/12/complete` z `{"scanId":57}`, vrne `{"package": …}` v isti obliki z naslednjim opravilom. Odgovor 409 poleg kode napake vsebuje tudi `package`, da aplikacija pokaže trenutno stanje. Pravila so v poglavju 8.7.
 
 **Zgodovina**, `GET /scans`, od najnovejšega:
 
@@ -787,7 +805,37 @@ sequenceDiagram
     end
 ```
 
-### 8.3 Stanja: zaslon aplikacije
+### 8.3 Prijava (2. faza)
+
+```mermaid
+sequenceDiagram
+    actor D as Skladiščnik
+    participant A as QScan
+    participant S as Strežnik
+    participant B as MariaDB
+    D->>A: uporabniško ime, geslo, naslov strežnika, Prijava
+    alt naslov ni pravilen
+        A-->>D: »Naslov strežnika ni pravilen. …«
+    else naslov je pravilen
+        A->>S: POST /login {username, password}
+        S->>B: poišče uporabnika, preveri geslo (scrypt)
+        alt podatki so pravilni
+            S->>B: shrani SHA-256 novega žetona, velja 12 ur
+            S-->>A: 200 {token, name}
+            A->>A: shrani žeton, ime in naslov strežnika
+            A-->>D: Začetni zaslon z imenom
+        else napačno uporabniško ime ali geslo
+            S-->>A: 401 invalid_credentials
+            A-->>D: »Napačno uporabniško ime ali geslo.«
+        else ni odgovora v 5 s
+            A-->>D: »Strežnik ni dosegljiv. …«
+        end
+    end
+```
+
+Če uporabniškega imena ni, strežnik geslo vseeno preveri z naključno zgoščeno vrednostjo. Tako iz časa odgovora ni mogoče ugotoviti, katera imena obstajajo.
+
+### 8.4 Stanja: zaslon aplikacije
 
 ```mermaid
 stateDiagram-v2
@@ -820,11 +868,29 @@ stateDiagram-v2
     Paket --> Skeniranje : Opravljeno, zadnje opravilo
     Paket --> Prijava : potekla prijava
     Paket --> Pripravljen : Nazaj
+    Pripravljen --> Seznam : Zgodovina ali Opravila
+    Seznam --> Pripravljen : Nazaj
+    Seznam --> Prijava : potekla prijava
 ```
 
-Če je veljaven žeton shranjen od prej, aplikacija začne v stanju Pripravljen.
+Če je veljaven žeton shranjen od prej, aplikacija začne v stanju Pripravljen. Seznam je zaslon Zgodovina ali Opravila.
 
-### 8.4 Algoritem: preverjanje vsebine kode
+### 8.5 Stanja: opravilo (2. faza)
+
+```mermaid
+stateDiagram-v2
+    state "Čaka" as Caka
+    state "Naslednje" as Naslednje
+    state "Zaključeno" as Zakljuceno
+    [*] --> Caka : skripta vpiše opravilo
+    Caka --> Naslednje : vsa prejšnja opravila paketa so zaključena
+    Naslednje --> Zakljuceno : POST /tasks/:id/complete
+    Zakljuceno --> [*]
+```
+
+Opravilo s korakom 1 je takoj Naslednje. V bazi je samo `completed_at`: prazen pomeni Čaka ali Naslednje, izpolnjen Zaključeno. Naslednje je odprto opravilo z najnižjim korakom. Zaključenega opravila ni mogoče znova odpreti. »Zamuja« ni stanje, aplikacija oznako izračuna ob prikazu seznama.
+
+### 8.6 Algoritem: preverjanje vsebine kode
 
 **1. faza:**
 
@@ -838,12 +904,12 @@ stateDiagram-v2
 
 - **Vhod:** besedilo kode (`String`)
 - **Izhod:** številka paketa ali `null`
-- **Pravilo:** besedilo mora biti JSON objekt z `v` enakim `1` ali `2` in `id`, ki ima po odstranitvi presledkov na robovih od 1 do 32 znakov. Druga polja se ne preverjajo.
-- **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 3`, `id` samo s presledki ali daljši od 32 znakov → `null`.
+- **Pravilo:** besedilo mora biti JSON objekt s `v`, ki je celo število `1` ali `2` (ne niz, ne `2.9`), in `id`, ki je niz z od 1 do 32 znaki po odstranitvi presledkov na robovih; `.` in `..` nista veljavna. Druga polja se ne preverjajo.
+- **Robni primeri:** prazno besedilo, ne-JSON, JSON polje namesto objekta, `v = 3`, `v` kot niz `"2"`, `id` samo s presledki, daljši od 32 znakov, število ali objekt namesto niza, `.` ali `..` → `null`.
 - **Funkcija:** `packageId`
 - **Primer:** `{"v":2,"id":"PKG-1"}` in `{"v":1,"id":"PKG-1","task":"inspect"}` → `PKG-1`.
 
-### 8.5 Algoritem: zaključek opravila (2. faza)
+### 8.7 Algoritem: zaključek opravila (2. faza)
 
 - **Vhod:** `id` opravila, `scanId`, prijavljeni uporabnik
 - **Izhod:** 200 in paket ali napaka
@@ -866,7 +932,7 @@ stateDiagram-v2
 | US-02 | Must | Paket | `PackageParserTest`, `server/test/server.test.js`, emulator s kodama 02 in 06 | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
 | US-03 | Must | Začetni | `PackageParserTest`, `QrDecodeTest`, `server/test/server.test.js`, emulator s kodama 04 in 05 ter z neznanim paketom | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
 | US-04 | Must | Paket, Skener | `PackageParserTest` (izbira kode), `QScanRepositoryTest`, `server/test/server.test.js`, emulator | 1. in 2. faza narejeni: preverjeno na emulatorju, na telefonu ne |
-| US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
+| US-05 | Must | Prijava, Začetni | `server/test/server.test.js`, `QScanRepositoryTest`, `ScanScreenMenuTest` (Odjava v meniju), ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
 | US-06 | Must | Zgodovina | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
 | US-07 | Must | Prijava, Začetni, Paket, Zgodovina, Opravila | `QScanRepositoryTest`, ročni test brez povezave in z izgubljenim odgovorom | 2. faza narejena: preverjeno na emulatorju, na telefonu ne |
 | US-08 | Could | Opravila | `server/test/server.test.js`, `QScanRepositoryTest`, ročni test na emulatorju | 3. faza narejena: preverjeno na emulatorju, na telefonu ne |
@@ -901,3 +967,5 @@ stateDiagram-v2
 | 0.9 | 17. 12. 2026 | Aplikacija: podatki o paketu s strežnika, več korakov, zaključek opravila, obvestilo o potekli prijavi; nova oblika kode `"v":2` in nove testne kode; scenarij za staro nalepko; nova posnetka zaslonov |
 | 0.10 | 17. 12. 2026 | Aplikacija: zaslon Zgodovina, s tem je 2. faza narejena; scenarij za zgodovino brez povezave |
 | 0.11 | 19. 12. 2026 | Strežnik in aplikacija: zaslon Opravila, s tem je 3. faza narejena; scenariji za opravila brez povezave, opravilo brez roka in prazen seznam |
+| 0.12 | 19. 12. 2026 | Nova podoba aplikacije (bež polje, meni za Opravila, Zgodovino in Odjavo, pisavi Geist, zgodovina in opravila na tirnici po dnevih, ikona), posnetki zaslonov in kontrast po novi paleti; `packageId` zavrne `v` in `id` napačnega tipa ter `.` in `..`; strežnik ne razkriva ogrodja v glavi `X-Powered-By` |
+| 0.13 | 20. 12. 2026 | Pregled po predlogi in vajah: vmesnik strežnika v `openapi.yaml`, sekvenčni diagram prijave, diagram stanj opravila, zahteve MASVS-STORAGE, MASVS-NETWORK in MASVS-PRIVACY, opis gumba menija za bralnik zaslona, seznam »izven obsega« v uvodu, hramba podatkov v 6.2, zaslon Opravila v 5.3. Aplikacija: puščica gumba »Nazaj« je narisana v velikosti in debelini besedila, številka paketa na zaslonu Paket je v pisavi Geist kot v Zgodovini; novi posnetki zaslonov Skener, Paket, Zgodovina in Opravila |

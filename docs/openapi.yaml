@@ -1,0 +1,254 @@
+openapi: 3.1.0
+info:
+  title: QScan strežnik
+  version: "1.0"
+  description: >
+    Vmesnik strežnika QScan (server/app.js). Opis pravil in primerov je v
+    docs/SPECIFIKACIJA.md, poglavji 7.2 in 8.7. Vsi časi so v UTC.
+servers:
+  - url: http://10.0.2.2:3000
+    description: strežnik na računalniku, viden iz emulatorja
+  - url: http://{naslov}:3000
+    description: strežnik na prenosniku v lokalnem omrežju
+    variables:
+      naslov:
+        default: 192.168.1.20
+security:
+  - bearer: []
+paths:
+  /login:
+    post:
+      summary: Prijava
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string, minLength: 1}
+                password: {type: string, minLength: 1}
+            example: {username: ana, password: qscan-demo}
+      responses:
+        "200":
+          description: Prijava uspela. Žeton velja 12 ur.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, name]
+                properties:
+                  token: {type: string, description: 64 šestnajstiških znakov}
+                  name: {type: string}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401":
+          description: Napačno uporabniško ime ali geslo. Odgovor je v obeh primerih enak.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {error: invalid_credentials}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /logout:
+    post:
+      summary: Odjava, žeton takoj preneha veljati
+      responses:
+        "204": {description: Odjavljen}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /packages/{id}/scan:
+    post:
+      summary: Skeniranje paketa
+      description: Shrani skeniranje prijavljenega uporabnika in vrne paket z naslednjim opravilom.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: številka paketa, URL-kodirana
+          schema: {type: string, maxLength: 32}
+          example: PKG-000123
+      responses:
+        "200":
+          description: Paket najden, skeniranje shranjeno
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scanId, package]
+                properties:
+                  scanId: {type: integer}
+                  package: {$ref: "#/components/schemas/Package"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404":
+          description: Paketa ni v bazi
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {error: package_not_found}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /tasks/{id}/complete:
+    post:
+      summary: Zaključek opravila
+      description: >
+        Zaključi naslednje opravilo paketa. Ponovljena zahteva z istim scanId
+        vrne 200 in ničesar ne spremeni.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+          example: 12
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scanId]
+              properties:
+                scanId:
+                  type: integer
+                  minimum: 1
+                  description: skeniranje istega paketa, ki ga je naredil prijavljeni uporabnik
+            example: {scanId: 57}
+      responses:
+        "200":
+          description: Opravilo je zaključeno
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [package]
+                properties:
+                  package: {$ref: "#/components/schemas/Package"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404":
+          description: Opravila ni
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+              example: {error: task_not_found}
+        "409":
+          description: Opravilo ni naslednje na vrsti ali ga je zaključil nekdo drug
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error, package]
+                properties:
+                  error: {type: string, const: task_not_open}
+                  package: {$ref: "#/components/schemas/Package"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /scans:
+    get:
+      summary: Zadnjih 50 lastnih skeniranj, od najnovejšega
+      responses:
+        "200":
+          description: Seznam skeniranj
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 50
+                items:
+                  type: object
+                  required: [id, packageId, scannedAt, completed]
+                  properties:
+                    id: {type: integer}
+                    packageId: {type: string}
+                    scannedAt: {type: string, format: date-time, example: "2026-12-20T09:15:00Z"}
+                    completed:
+                      type: array
+                      description: opravila, zaključena s tem skeniranjem
+                      items:
+                        type: object
+                        required: [step, type, location]
+                        properties:
+                          step: {type: integer}
+                          type: {$ref: "#/components/schemas/TaskType"}
+                          location: {type: [string, "null"]}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /tasks:
+    get:
+      summary: Načrtovana opravila
+      description: >
+        Naslednje odprto opravilo vsakega paketa, ki je dodeljeno prijavljenemu
+        uporabniku ali nikomur. Najprej najzgodnejši rok, opravila brez roka na koncu.
+      responses:
+        "200":
+          description: Seznam opravil
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, packageId, step, type, location, dueAt]
+                  properties:
+                    id: {type: integer}
+                    packageId: {type: string}
+                    step: {type: integer}
+                    type: {$ref: "#/components/schemas/TaskType"}
+                    location: {type: [string, "null"]}
+                    dueAt: {type: [string, "null"], format: date-time}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "500": {$ref: "#/components/responses/ServerError"}
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: žeton iz POST /login
+  schemas:
+    TaskType:
+      type: string
+      enum: [INSPECT, MOVE, SHIP]
+    Package:
+      type: object
+      required: [id, date, note, stepCount, task]
+      properties:
+        id: {type: string, example: PKG-000123}
+        date: {type: [string, "null"], format: date}
+        note: {type: [string, "null"]}
+        stepCount: {type: integer}
+        task:
+          description: naslednje opravilo ali null, če so vsa zaključena
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, step, type, location]
+              properties:
+                id: {type: integer}
+                step: {type: integer}
+                type: {$ref: "#/components/schemas/TaskType"}
+                location: {type: [string, "null"]}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          enum: [bad_request, invalid_credentials, unauthorized, package_not_found,
+                 task_not_found, task_not_open, not_found, server_error]
+  responses:
+    BadRequest:
+      description: Manjkajoči ali napačni podatki ali neberljiv JSON
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: bad_request}
+    Unauthorized:
+      description: Žeton manjka, je napačen ali je potekel
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: unauthorized}
+    ServerError:
+      description: Napaka na strežniku
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: server_error}
