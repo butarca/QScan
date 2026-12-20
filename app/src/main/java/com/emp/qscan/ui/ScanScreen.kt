@@ -1,5 +1,6 @@
 package com.emp.qscan.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -13,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,12 +25,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -60,11 +64,6 @@ import androidx.compose.ui.unit.dp
 import com.emp.qscan.R
 import com.emp.qscan.ui.theme.QScanTheme
 
-// No side padding, so the last label ends on the screen margin.
-private val EdgePadding = PaddingValues(vertical = 8.dp)
-
-private val OnField @Composable get() = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
-
 @Composable
 fun ScanScreen(
     userName: String,
@@ -76,54 +75,33 @@ fun ScanScreen(
     onLogout: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().belowHero()) {
-        HeroField(Modifier.weight(1f)) {
-            // The buttons stay hidden behind the menu icon until it is tapped, then grow out to the left of it.
-            // They move below the name, and then below each other, when large text leaves no room.
-            var menuOpen by rememberSaveable { mutableStateOf(false) }
-            FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(userName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 16.dp))
-                // Shifted so the icon bars, not their 48 dp touch target, end on the screen margin; the 2 dp and the
-                // padding around the bars make the gap to the last button 16 dp, like the gaps between the buttons.
-                Row(Modifier.offset(x = MenuInset), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-                    AnimatedVisibility(
-                        menuOpen,
-                        Modifier.weight(1f, fill = false),
-                        enter = expandHorizontally(tween(220, easing = Out), Alignment.End) + fadeIn(tween(220, easing = Out)),
-                        exit = shrinkHorizontally(tween(160, easing = Out), Alignment.End) + fadeOut(tween(160, easing = Out)),
-                    ) {
-                        // Gap so a gloved thumb aimed at Zgodovina does not hit Odjava.
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            TextButton(onClick = onTasks, enabled = !loading, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.tasks), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal)
-                            }
-                            TextButton(onClick = onHistory, enabled = !loading, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.history), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal)
-                            }
-                            TextButton(onClick = onLogout, colors = OnField, contentPadding = EdgePadding, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Text(stringResource(R.string.logout), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal)
-                            }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val scroll = rememberScrollState()
+            // As tall as the space above the button, so the viewfinder can fill it. Large text makes it taller, and it scrolls.
+            Column(Modifier.verticalScroll(scroll).heightIn(min = maxHeight).height(IntrinsicSize.Min)) {
+                HeroField(Modifier.weight(1f)) {
+                    Header(userName, loading, onTasks, onHistory, onLogout)
+                    // The viewfinder is the whole point of the screen, so it takes the space and the title sits by the thumb.
+                    // Clipped because the frame ignores the box when large text leaves it no height.
+                    Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                        // The inner box keeps the viewfinder from asking for height, or every screen would scroll.
+                        Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                            ViewfinderMark(MaterialTheme.colorScheme.onSecondaryContainer, share = 0.7f)
                         }
                     }
-                    // Measured first (the buttons have a weight), so large text wraps the buttons, not the icon.
-                    MenuToggle(menuOpen, MaterialTheme.colorScheme.onSecondaryContainer) { menuOpen = !menuOpen }
+                    CappedFontScale { Text(stringResource(R.string.scan_title), style = MaterialTheme.typography.displaySmall) }
+                    Spacer(Modifier.height(32.dp))
                 }
+                Text(
+                    stringResource(R.string.scan_body),
+                    Modifier.gutter().padding(vertical = 16.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            // The viewfinder is the whole point of the screen, so it takes the space and the title sits by the thumb.
-            // Clipped because the frame ignores the box when large text leaves it no height.
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
-                ViewfinderMark(MaterialTheme.colorScheme.onSecondaryContainer, share = 0.7f)
-            }
-            CappedFontScale { Text(stringResource(R.string.scan_title), style = MaterialTheme.typography.displaySmall) }
-            Spacer(Modifier.height(32.dp))
+            StatusBarScrim(Modifier.align(Alignment.TopStart))
         }
         Column(Modifier.gutter()) {
-            Spacer(Modifier.height(16.dp))
-            Text(
-                stringResource(R.string.scan_body),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
             if (error != null) ErrorMessage(error)
             PrimaryButton(
                 stringResource(
@@ -140,6 +118,53 @@ fun ScanScreen(
         }
     }
 }
+
+/** The user name and the menu. The icon stays in its corner, so a second tap in the same place closes the menu. */
+@Composable
+private fun Header(userName: String, loading: Boolean, onTasks: () -> Unit, onHistory: () -> Unit, onLogout: () -> Unit) {
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        // The buttons stay hidden behind the menu icon until it is tapped, then grow out to the left of it.
+        // They move below the name, and then below each other, when there is no room.
+        FlowRow(Modifier.weight(1f), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(end = 16.dp).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                Text(userName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            }
+            AnimatedVisibility(
+                menuOpen,
+                enter = expandHorizontally(tween(220, easing = Out), Alignment.End) + fadeIn(tween(220, easing = Out)),
+                exit = shrinkHorizontally(tween(160, easing = Out), Alignment.End) + fadeOut(tween(160, easing = Out)),
+            ) {
+                // Gap so a gloved thumb aimed at Zgodovina does not hit Odjava.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    MenuButton(R.string.tasks, onTasks, enabled = !loading)
+                    MenuButton(R.string.history, onHistory, enabled = !loading)
+                    MenuButton(R.string.logout, onLogout)
+                }
+            }
+        }
+        // The 48 dp touch target reaches past the screen margin, so the icon bars end on it; the 2 dp and the
+        // padding around the bars make the gap to the last button 16 dp, like the gaps between the buttons.
+        MenuToggle(
+            menuOpen,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+            Modifier.padding(start = 2.dp).width(48.dp - MenuInset).wrapContentWidth(Alignment.Start, unbounded = true),
+        ) { menuOpen = !menuOpen }
+    }
+}
+
+@Composable
+private fun MenuButton(@StringRes label: Int, onClick: () -> Unit, enabled: Boolean = true) =
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
+        // No side padding, so the last label ends on the screen margin.
+        contentPadding = PaddingValues(vertical = 8.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Text(stringResource(label), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Normal)
+    }
 
 private val Out = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
 
