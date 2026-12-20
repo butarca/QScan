@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -73,8 +77,14 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     val ready = !loggingIn && server.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
     val focus = LocalFocusManager.current
+    // The error the page has scrolled to. Saved, so a rotation does not scroll again; a new screen (session expired) does.
+    var shown by rememberSaveable { mutableStateOf<Int?>(null) }
+    val bottom = remember { BringIntoViewRequester() }
+    // On a short screen the error can be below the fold, for example on a new screen after the session ended.
+    LaunchedEffect(error, loggingIn) { if (error != null && !loggingIn && error != shown) { withFrameNanos { }; bottom.bringIntoView(); shown = error } }
     val submit = {
         if (ready) {
+            shown = null
             focus.clearFocus() // Closes the keyboard, or an error message would appear behind it.
             onLogin(server, username.trim(), password)
         }
@@ -118,7 +128,7 @@ fun LoginScreen(
                         }
                     }
                 }
-                Column(Modifier.gutter()) {
+                Column(Modifier.gutter().bringIntoViewRequester(bottom)) {
                     Spacer(Modifier.height(8.dp))
                     if (error != null) ErrorMessage(stringResource(error))
                     PrimaryButton(
